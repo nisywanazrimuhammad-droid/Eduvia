@@ -309,10 +309,23 @@ class UnifiedStudentApiV1Test extends TestCase
         $this->postJson('/api/v1/payments/midtrans/callback', $cbPayload)->assertOk();
         $this->assertEquals(199000.0, (float) $instructorWallet->fresh()->balance);
 
-        // Student can view their enrolled course's Jitsi Meet schedule via /api/schedules
+        // Student can view their enrolled course's Jitsi Meet schedule via /api/schedules & /api/v1/my-courses
         $this->getJson('/api/schedules')
             ->assertOk()
             ->assertJsonPath('data.0.meeting_url', $schedule->meeting_url);
+
+        $this->getJson('/api/v1/my-courses')
+            ->assertOk()
+            ->assertJsonPath('data.0.course.schedules.0.meeting_url', $schedule->meeting_url);
+
+        $enrollmentId = Enrollment::query()
+            ->where('student_id', $student->id)
+            ->where('course_id', $course->id)
+            ->value('id');
+
+        $this->getJson("/api/v1/my-courses/{$enrollmentId}")
+            ->assertOk()
+            ->assertJsonPath('data.course.schedules.0.meeting_url', $schedule->meeting_url);
 
         // Instructor sees new student and income via existing /api/* endpoints
         Sanctum::actingAs($this->instructor);
@@ -388,6 +401,73 @@ class UnifiedStudentApiV1Test extends TestCase
             ->assertJsonPath('data.enrollment.status', 'completed');
 
         $this->assertSame(2, $enrollment->fresh()->completed_modules);
+    }
+
+    public function test_instructor_created_course_and_pdf_module_sync_to_v1_catalog_and_lessons(): void
+    {
+        $student = $this->createStudent('sync-catalog@eduvia.test', '23010444');
+
+        Sanctum::actingAs($this->instructor);
+
+        $courseRes = $this->postJson('/api/courses', [
+            'title' => 'Arsitektur API Modern',
+            'description' => '<p>Membangun API terpadu Laravel dan Flutter dengan standar industri.</p>',
+            'price' => 175000,
+            'status' => 'active',
+        ]);
+
+        $courseRes->assertCreated();
+        $courseId = $courseRes->json('data.id');
+
+        $this->assertDatabaseHas('courses', [
+            'id' => $courseId,
+            'instructor_name' => $this->instructor->name,
+            'is_available' => 1,
+        ]);
+
+        $courseModel = Course::query()->findOrFail($courseId);
+        $this->assertNotEmpty($courseModel->slug);
+        $this->assertNotEmpty($courseModel->summary);
+
+        $this->postJson("/api/courses/{$courseId}/modules", [
+            'title' => 'Modul PDF Panduan REST',
+            'type' => 'pdf',
+            'file_url' => 'https://example.test/modul-rest.pdf',
+            'duration_label' => '12 halaman PDF',
+        ])->assertCreated();
+
+        Sanctum::actingAs($student);
+
+        $this->getJson('/api/v1/courses/search?per_page=20&q=' . urlencode($this->instructor->name))
+            ->assertOk()
+            ->assertJsonFragment(['id' => $courseId, 'title' => 'Arsitektur API Modern', 'instructor' => $this->instructor->name]);
+
+        $this->getJson('/api/v1/courses/search?q=Arsitektur')
+            ->assertOk()
+            ->assertJsonCount(1, 'data')
+            ->assertJsonPath('data.0.id', $courseId);
+
+        $this->getJson("/api/v1/courses/{$courseId}")
+            ->assertOk()
+            ->assertJsonPath('data.slug', $courseModel->slug)
+            ->assertJsonPath('data.summary', $courseModel->summary)
+            ->assertJsonPath('data.is_available', true);
+
+        Enrollment::query()->create([
+            'student_id' => $student->id,
+            'course_id' => $courseId,
+            'status' => 'active',
+            'progress_percent' => 0,
+            'completed_modules' => 0,
+            'enrolled_at' => now(),
+        ]);
+
+        $this->getJson("/api/v1/courses/{$courseId}/lessons")
+            ->assertOk()
+            ->assertJsonPath('data.0.title', 'Modul PDF Panduan REST')
+            ->assertJsonPath('data.0.type', 'pdf')
+            ->assertJsonPath('data.0.file_url', 'https://example.test/modul-rest.pdf')
+            ->assertJsonPath('data.0.duration_label', '12 halaman PDF');
     }
 
     public function test_v1_notifications_and_adminlte_orders_shipments_workflows(): void

@@ -27,6 +27,7 @@ class AssignmentResource extends JsonResource
                 'instructor_id' => $this->course->instructor_id,
             ]),
             'questions' => QuestionResource::collection($this->whenLoaded('questions')),
+            'my_submission' => new SubmissionResource($this->whenLoaded('mySubmission')),
             'questions_count' => $this->whenCounted('questions'),
             'submissions_count' => $this->whenCounted('submissions'),
             'created_at' => $this->created_at?->toIso8601String(),

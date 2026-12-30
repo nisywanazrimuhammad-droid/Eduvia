@@ -6,6 +6,7 @@ use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
 use Illuminate\Database\Eloquent\Relations\HasMany;
+use Illuminate\Support\Str;
 
 class Enrollment extends Model
 {
@@ -51,5 +52,15 @@ class Enrollment extends Model
     public function learningProgress(): HasMany
     {
         return $this->hasMany(LearningProgress::class);
+    }
+
+    public static function generateCertificateCodeFor(int $enrollmentId): string
+    {
+        return sprintf(
+            'EDUVIA-CERT-%s-%04d-%s',
+            now()->format('Y'),
+            $enrollmentId,
+            strtoupper(Str::random(4))
+        );
     }
 }

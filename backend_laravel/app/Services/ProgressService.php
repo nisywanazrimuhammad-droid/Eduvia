@@ -58,11 +58,16 @@ class ProgressService
                 : 0;
 
             $isCourseCompleted = $totalPublishedLessons > 0 && $completedCount >= $totalPublishedLessons;
+            $certificateCode = $enrollment->certificate_code;
+            if ($isCourseCompleted && empty($certificateCode)) {
+                $certificateCode = Enrollment::generateCertificateCodeFor($enrollment->id);
+            }
 
             $enrollment->update([
                 'progress_percent' => $progressPercent,
                 'completed_modules' => $completedCount,
                 'status' => $isCourseCompleted ? 'completed' : 'active',
+                'certificate_code' => $certificateCode,
                 'completed_at' => $isCourseCompleted ? ($enrollment->completed_at ?? now()) : null,
             ]);
 

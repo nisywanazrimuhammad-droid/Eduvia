@@ -36,6 +36,10 @@ Route::get('/health', function () {
         DB::connection()->getPdo();
         $databaseName = DB::connection()->getDatabaseName();
 
+        $firebaseCredentialsPath = (string) (config('firebase.projects.app.credentials') ?? '');
+        $midtransKey = (string) (config('services.midtrans.server_key') ?? '');
+        $rajaOngkirKey = (string) (config('services.rajaongkir.api_key') ?? '');
+
         return response()->json([
             'success' => true,
             'message' => 'Backend EduVia Laravel 13 dan database terhubung.',
@@ -44,6 +48,14 @@ Route::get('/health', function () {
                 'php_version' => PHP_VERSION,
                 'db_connection' => config('database.default'),
                 'database' => $databaseName,
+                'services' => [
+                    'public_storage_linked' => is_dir(public_path('storage')),
+                    'firebase_configured' => $firebaseCredentialsPath !== '' && file_exists($firebaseCredentialsPath),
+                    'midtrans_mode' => $midtransKey !== ''
+                        ? ((bool) config('services.midtrans.is_production') ? 'production' : 'sandbox')
+                        : 'mock',
+                    'rajaongkir_mode' => $rajaOngkirKey !== '' ? 'live' : 'mock',
+                ],
             ],
         ]);
     } catch (\Throwable $e) {
@@ -119,6 +131,9 @@ Route::middleware('auth:sanctum')->group(function () {
     });
 
     // Schedules
+    Route::post('/uploads/course-media', [\App\Http\Controllers\Api\MediaUploadController::class, 'storeCourseMedia'])
+        ->middleware('role:instructor,admin');
+
     Route::get('/schedules', [ScheduleController::class, 'index']);
     Route::get('/schedules/{schedule}', [ScheduleController::class, 'show'])->whereNumber('schedule');
     Route::middleware('role:instructor,admin')->group(function () {
@@ -242,11 +257,38 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         Route::get('/orders/{id}', [V1OrderController::class, 'show'])->whereNumber('id');
         Route::post('/payments/midtrans/create', [V1MidtransPaymentController::class, 'create']);
 
-        // My courses & learning progress
+        // My courses, certificates & learning progress
         Route::get('/my-courses', [V1MyCourseController::class, 'index']);
         Route::get('/my-courses/{id}', [V1MyCourseController::class, 'show'])->whereNumber('id');
+        Route::get('/my-courses/{id}/certificate', [V1MyCourseController::class, 'certificate'])->whereNumber('id');
         Route::get('/lessons/{id}/progress', [V1LearningProgressController::class, 'show'])->whereNumber('id');
         Route::post('/lessons/{id}/progress', [V1LearningProgressController::class, 'store'])->whereNumber('id');
+
+        // Student assignments, discussions, and instructor chat
+        Route::get('/courses/{id}/assignments', [\App\Http\Controllers\Api\V1\StudentAssignmentController::class, 'indexByCourse'])
+            ->whereNumber('id');
+        Route::get('/assignments/{id}', [\App\Http\Controllers\Api\V1\StudentAssignmentController::class, 'show'])
+            ->whereNumber('id');
+        Route::post('/assignments/{assignment}/submissions', [SubmissionController::class, 'submit'])
+            ->whereNumber('assignment');
+
+        Route::get('/courses/{course}/discussions', [DiscussionController::class, 'indexByCourse'])
+            ->whereNumber('course');
+        Route::post('/courses/{course}/discussions', [DiscussionController::class, 'store'])
+            ->whereNumber('course');
+        Route::get('/discussions/{discussion}', [DiscussionController::class, 'show'])
+            ->whereNumber('discussion');
+        Route::post('/discussions/{discussion}/comments', [DiscussionController::class, 'storeComment'])
+            ->whereNumber('discussion');
+        Route::post('/discussions/{discussion}/like', [DiscussionController::class, 'like'])
+            ->whereNumber('discussion');
+
+        Route::get('/messages/conversations', [MessageController::class, 'conversations']);
+        Route::patch('/messages/read-all', [MessageController::class, 'markConversationRead']);
+        Route::get('/messages', [MessageController::class, 'index']);
+        Route::post('/messages', [MessageController::class, 'store']);
+        Route::patch('/messages/{message}/read', [MessageController::class, 'markAsRead'])
+            ->whereNumber('message');
 
         // Notifications
         Route::get('/notifications', [V1NotificationController::class, 'index']);

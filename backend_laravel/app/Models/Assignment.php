@@ -42,4 +42,9 @@ class Assignment extends Model
     {
         return $this->hasMany(Submission::class);
     }
+
+    public function mySubmission()
+    {
+        return $this->hasOne(Submission::class);
+    }
 }

@@ -16,6 +16,7 @@ class EnrollmentResource extends JsonResource
             'order_id' => $this->order_id,
             'status' => $this->status,
             'progress_percent' => (float) $this->progress_percent,
+            'certificate_code' => $this->certificate_code,
             'enrolled_at' => $this->enrolled_at?->toIso8601String(),
             'completed_at' => $this->completed_at?->toIso8601String(),
             'course' => new CourseResource($this->whenLoaded('course')),

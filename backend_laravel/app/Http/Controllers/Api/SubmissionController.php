@@ -9,6 +9,7 @@ use App\Http\Requests\Api\SubmitAssignmentRequest;
 use App\Http\Resources\SubmissionResource;
 use App\Models\Assignment;
 use App\Models\Submission;
+use App\Services\CourseMediaStorageService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -40,8 +41,11 @@ class SubmissionController extends Controller
         );
     }
 
-    public function submit(SubmitAssignmentRequest $request, Assignment $assignment): JsonResponse
-    {
+    public function submit(
+        SubmitAssignmentRequest $request,
+        Assignment $assignment,
+        CourseMediaStorageService $mediaStorage
+    ): JsonResponse {
         $user = $request->user();
         $assignment->loadMissing('course.instructor');
 
@@ -55,6 +59,14 @@ class SubmissionController extends Controller
 
         $validated = $request->validated();
         $isLate = $assignment->deadline !== null && now()->greaterThan($assignment->deadline);
+        $fileUrl = $validated['file_url'] ?? null;
+        $fileName = $validated['file_name'] ?? null;
+
+        if ($request->hasFile('submission_file')) {
+            $stored = $mediaStorage->storeSubmissionFile($request->file('submission_file'));
+            $fileUrl = $stored['url'];
+            $fileName = $fileName ?: $stored['file_name'];
+        }
 
         $submission = Submission::query()->updateOrCreate(
             [
@@ -63,8 +75,8 @@ class SubmissionController extends Controller
             ],
             [
                 'answer_text' => $validated['answer_text'] ?? null,
-                'file_url' => $validated['file_url'] ?? null,
-                'file_name' => $validated['file_name'] ?? null,
+                'file_url' => $fileUrl,
+                'file_name' => $fileName,
                 'is_submitted' => true,
                 'is_late' => $isLate,
                 'submitted_at' => now(),

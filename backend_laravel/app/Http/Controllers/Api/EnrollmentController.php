@@ -11,7 +11,6 @@ use App\Models\Course;
 use App\Models\Enrollment;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
-use Illuminate\Support\Str;
 
 class EnrollmentController extends Controller
 {
@@ -170,7 +169,7 @@ class EnrollmentController extends Controller
             $validated['status'] = 'completed';
             $validated['completed_at'] = $enrollment->completed_at ?? now();
             if ($issueCertificate && ! $enrollment->certificate_code) {
-                $validated['certificate_code'] = $this->generateCertificateCode($enrollment->id);
+                $validated['certificate_code'] = Enrollment::generateCertificateCodeFor($enrollment->id);
             }
         }
 
@@ -201,7 +200,7 @@ class EnrollmentController extends Controller
             return $this->errorResponse('Anda hanya dapat menerbitkan sertifikat pada kelas milik Anda sendiri.', 403);
         }
 
-        $code = $enrollment->certificate_code ?? $this->generateCertificateCode($enrollment->id);
+        $code = $enrollment->certificate_code ?? Enrollment::generateCertificateCodeFor($enrollment->id);
         $enrollment->update([
             'progress_percent' => 100,
             'status' => 'completed',
@@ -222,16 +221,6 @@ class EnrollmentController extends Controller
         return $this->successResponse(
             new EnrollmentResource($enrollment),
             'Sertifikat peserta berhasil diterbitkan.'
-        );
-    }
-
-    private function generateCertificateCode(int $enrollmentId): string
-    {
-        return sprintf(
-            'EDUVIA-CERT-%s-%04d-%s',
-            now()->format('Y'),
-            $enrollmentId,
-            strtoupper(Str::random(4))
         );
     }
 }

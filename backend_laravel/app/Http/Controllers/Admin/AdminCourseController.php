@@ -96,7 +96,10 @@ class AdminCourseController extends Controller
 
         $oldStatus = $course->status;
         $newStatus = $validated['status'];
-        $course->update(['status' => $newStatus]);
+        $course->update([
+            'status' => $newStatus,
+            'is_available' => $newStatus === 'active',
+        ]);
 
         $statusLabels = [
             'active' => 'Aktif / Published',

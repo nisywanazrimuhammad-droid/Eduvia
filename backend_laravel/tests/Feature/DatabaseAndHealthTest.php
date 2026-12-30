@@ -29,6 +29,12 @@ class DatabaseAndHealthTest extends TestCase
                     'php_version',
                     'db_connection',
                     'database',
+                    'services' => [
+                        'public_storage_linked',
+                        'firebase_configured',
+                        'midtrans_mode',
+                        'rajaongkir_mode',
+                    ],
                 ],
             ]);
 

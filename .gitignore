@@ -35,6 +35,12 @@ pengajar_app/.flutter-plugins-dependencies
 pengajar_app/android/app/debug/
 pengajar_app/android/app/profile/
 pengajar_app/android/app/release/
+pelajar_app/build/
+pelajar_app/.dart_tool/
+pelajar_app/.flutter-plugins-dependencies
+pelajar_app/android/app/debug/
+pelajar_app/android/app/profile/
+pelajar_app/android/app/release/
 
 # Local build artifacts (exceed GitHub 100 MB limit)
 builds/

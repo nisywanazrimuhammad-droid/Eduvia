@@ -2,6 +2,7 @@
 
 namespace App\Http\Resources\Api\V1;
 
+use App\Http\Resources\ScheduleResource;
 use Illuminate\Http\Request;
 use Illuminate\Http\Resources\Json\JsonResource;
 
@@ -15,6 +16,7 @@ class CourseResource extends JsonResource
 
         return [
             'id' => $this->id,
+            'instructor_id' => $this->instructor_id,
             'category_id' => $this->category_id,
             'category' => new CategoryResource($this->whenLoaded('category')),
             'title' => $this->title,
@@ -38,6 +40,7 @@ class CourseResource extends JsonResource
             'is_available' => (bool) $this->is_available,
             'lessons_count' => $this->whenCounted('lessons'),
             'preview_lessons' => LessonResource::collection($this->whenLoaded('lessons')),
+            'schedules' => ScheduleResource::collection($this->whenLoaded('schedules')),
         ];
     }
 }

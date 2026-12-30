@@ -21,6 +21,7 @@ class UpdateCourseModuleRequest extends FormRequest
             'description' => ['sometimes', 'nullable', 'string'],
             'type' => ['sometimes', 'required', 'string', 'in:video,pdf,article,quiz'],
             'file_url' => ['sometimes', 'nullable', 'string', 'max:500'],
+            'pdf_file' => ['sometimes', 'nullable', 'file', 'mimes:pdf', 'max:20480'],
             'duration_label' => ['sometimes', 'nullable', 'string', 'max:100'],
             'sort_order' => ['sometimes', 'integer', 'min:1', 'max:10000'],
         ];

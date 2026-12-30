@@ -8,6 +8,7 @@ use App\Http\Requests\Api\StoreCourseRequest;
 use App\Http\Requests\Api\UpdateCourseRequest;
 use App\Http\Resources\CourseResource;
 use App\Models\Course;
+use App\Services\CourseMediaStorageService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 use Illuminate\Support\Str;
@@ -62,24 +63,46 @@ class CourseController extends Controller
         );
     }
 
-    public function store(StoreCourseRequest $request): JsonResponse
-    {
+    public function store(
+        StoreCourseRequest $request,
+        CourseMediaStorageService $mediaStorage
+    ): JsonResponse {
         $user = $request->user();
         $validated = $request->validated();
 
+        $thumbnailUrl = $validated['thumbnail_url'] ?? null;
+        if ($request->hasFile('thumbnail_file')) {
+            $stored = $mediaStorage->storeThumbnail($request->file('thumbnail_file'));
+            $thumbnailUrl = $stored['url'];
+        }
+
         $code = $validated['code'] ?? ('EDV-' . strtoupper(Str::random(6)));
+        $status = $validated['status'] ?? 'active';
+        $description = $validated['description'] ?? null;
+        $summary = $validated['summary'] ?? (
+            filled($description)
+                ? Str::limit(trim(strip_tags((string) $description)), 180)
+                : null
+        );
 
         $course = Course::query()->create([
             'instructor_id' => $user->id,
+            'instructor_name' => $validated['instructor_name'] ?? $user->name,
             'category_id' => $validated['category_id'] ?? null,
             'code' => $code,
             'title' => $validated['title'],
-            'description' => $validated['description'] ?? null,
+            'summary' => $summary,
+            'description' => $description,
             'price' => $validated['price'],
-            'thumbnail_url' => $validated['thumbnail_url'] ?? null,
+            'original_price' => $validated['original_price'] ?? null,
+            'thumbnail_url' => $thumbnailUrl,
             'thumbnail_color' => $validated['thumbnail_color'] ?? '#6C52F0',
             'thumbnail_color_end' => $validated['thumbnail_color_end'] ?? '#8C76FF',
-            'status' => $validated['status'] ?? 'active',
+            'status' => $status,
+            'tag' => $validated['tag'] ?? null,
+            'is_available' => array_key_exists('is_available', $validated)
+                ? (bool) $validated['is_available']
+                : ($status === 'active'),
             'semester' => $validated['semester'] ?? null,
             'room' => $validated['room'] ?? null,
             'schedule_summary' => $validated['schedule_summary'] ?? null,
@@ -117,13 +140,41 @@ class CourseController extends Controller
         );
     }
 
-    public function update(UpdateCourseRequest $request, Course $course): JsonResponse
-    {
+    public function update(
+        UpdateCourseRequest $request,
+        Course $course,
+        CourseMediaStorageService $mediaStorage
+    ): JsonResponse {
         if (! $this->isOwnerOrAdmin($request->user(), $course->instructor_id)) {
             return $this->errorResponse('Anda hanya dapat mengubah kelas milik Anda sendiri.', 403);
         }
 
-        $course->update($request->validated());
+        $validated = $request->validated();
+        unset($validated['thumbnail_file']);
+
+        if ($request->hasFile('thumbnail_file')) {
+            $stored = $mediaStorage->storeThumbnail($request->file('thumbnail_file'));
+            $validated['thumbnail_url'] = $stored['url'];
+        }
+
+        if (array_key_exists('status', $validated) && ! array_key_exists('is_available', $validated)) {
+            $validated['is_available'] = $validated['status'] === 'active';
+        }
+
+        if (! array_key_exists('instructor_name', $validated) && blank($course->instructor_name)) {
+            $validated['instructor_name'] = $course->instructor?->name ?? $request->user()->name;
+        }
+
+        if (
+            ! array_key_exists('summary', $validated)
+            && array_key_exists('description', $validated)
+            && blank($course->summary)
+            && filled($validated['description'])
+        ) {
+            $validated['summary'] = Str::limit(trim(strip_tags((string) $validated['description'])), 180);
+        }
+
+        $course->update($validated);
         $course->load(['category', 'instructor.role'])
             ->loadCount(['modules', 'enrollments', 'assignments', 'discussions']);
 

@@ -21,6 +21,7 @@ class StoreCourseModuleRequest extends FormRequest
             'description' => ['nullable', 'string'],
             'type' => ['required', 'string', 'in:video,pdf,article,quiz'],
             'file_url' => ['nullable', 'string', 'max:500'],
+            'pdf_file' => ['nullable', 'file', 'mimes:pdf', 'max:20480'],
             'duration_label' => ['nullable', 'string', 'max:100'],
             'sort_order' => ['nullable', 'integer', 'min:1', 'max:10000'],
         ];
