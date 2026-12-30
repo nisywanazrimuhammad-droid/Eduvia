@@ -822,6 +822,18 @@ return [
             'active' => ['admin/transactions*'],
         ],
         [
+            'text' => 'Pesanan & Pembayaran',
+            'route' => 'admin.orders.index',
+            'icon' => 'bi bi-bag-check',
+            'active' => ['admin/orders*'],
+        ],
+        [
+            'text' => 'Pengiriman Modul',
+            'route' => 'admin.shipments.index',
+            'icon' => 'bi bi-truck',
+            'active' => ['admin/shipments*'],
+        ],
+        [
             'text' => 'Penarikan Dana',
             'route' => 'admin.withdrawals.index',
             'icon' => 'bi bi-cash-coin',

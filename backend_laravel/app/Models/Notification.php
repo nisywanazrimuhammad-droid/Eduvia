@@ -17,6 +17,7 @@ class Notification extends Model
         'category',
         'data_json',
         'is_read',
+        'read_at',
         'sent_at',
     ];
 
@@ -25,6 +26,7 @@ class Notification extends Model
         return [
             'data_json' => 'array',
             'is_read' => 'boolean',
+            'read_at' => 'datetime',
             'sent_at' => 'datetime',
         ];
     }

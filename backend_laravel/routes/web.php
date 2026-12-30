@@ -5,7 +5,9 @@ use App\Http\Controllers\Admin\AdminCategoryController;
 use App\Http\Controllers\Admin\AdminCourseController;
 use App\Http\Controllers\Admin\AdminDashboardController;
 use App\Http\Controllers\Admin\AdminNotificationController;
+use App\Http\Controllers\Admin\AdminOrderController;
 use App\Http\Controllers\Admin\AdminScheduleController;
+use App\Http\Controllers\Admin\AdminShipmentController;
 use App\Http\Controllers\Admin\AdminTransactionController;
 use App\Http\Controllers\Admin\AdminUserController;
 use Illuminate\Support\Facades\Route;
@@ -49,6 +51,10 @@ Route::prefix('admin')->name('admin.')->group(function () {
         Route::delete('/schedules/{schedule}', [AdminScheduleController::class, 'destroy'])->name('schedules.destroy');
 
         Route::get('/transactions', [AdminTransactionController::class, 'index'])->name('transactions.index');
+        Route::get('/orders', [AdminOrderController::class, 'index'])->name('orders.index');
+        Route::post('/orders/{order}/verify', [AdminOrderController::class, 'verify'])->name('orders.verify');
+        Route::get('/shipments', [AdminShipmentController::class, 'index'])->name('shipments.index');
+        Route::put('/shipments/{shipment}', [AdminShipmentController::class, 'update'])->name('shipments.update');
         Route::get('/withdrawals', [AdminTransactionController::class, 'withdrawals'])->name('withdrawals.index');
         Route::post('/withdrawals/{transaction}/approve', [AdminTransactionController::class, 'approveWithdrawal'])->name('withdrawals.approve');
         Route::post('/withdrawals/{transaction}/reject', [AdminTransactionController::class, 'rejectWithdrawal'])->name('withdrawals.reject');

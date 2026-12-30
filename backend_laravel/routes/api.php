@@ -15,6 +15,17 @@ use App\Http\Controllers\Api\ScheduleController;
 use App\Http\Controllers\Api\SubmissionController;
 use App\Http\Controllers\Api\TransactionController;
 use App\Http\Controllers\Api\UserController;
+use App\Http\Controllers\Api\V1\AuthController as V1AuthController;
+use App\Http\Controllers\Api\V1\CartController as V1CartController;
+use App\Http\Controllers\Api\V1\CategoryController as V1CategoryController;
+use App\Http\Controllers\Api\V1\CourseController as V1CourseController;
+use App\Http\Controllers\Api\V1\LearningProgressController as V1LearningProgressController;
+use App\Http\Controllers\Api\V1\LessonController as V1LessonController;
+use App\Http\Controllers\Api\V1\MidtransPaymentController as V1MidtransPaymentController;
+use App\Http\Controllers\Api\V1\MyCourseController as V1MyCourseController;
+use App\Http\Controllers\Api\V1\NotificationController as V1NotificationController;
+use App\Http\Controllers\Api\V1\OrderController as V1OrderController;
+use App\Http\Controllers\Api\V1\ShippingController as V1ShippingController;
 use App\Http\Controllers\Api\WalletController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
@@ -191,4 +202,54 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('/transactions', [TransactionController::class, 'index']);
     Route::get('/transactions/{transaction}', [TransactionController::class, 'show'])->whereNumber('transaction');
+});
+
+// Unified Student & Checkout REST API (/api/v1/*)
+Route::prefix('v1')->middleware('throttle:api')->group(function () {
+    // Public catalog endpoints
+    Route::get('/categories', [V1CategoryController::class, 'index']);
+    Route::get('/courses/search', [V1CourseController::class, 'search']);
+    Route::get('/courses', [V1CourseController::class, 'index']);
+    Route::get('/courses/{id}', [V1CourseController::class, 'show'])->whereNumber('id');
+
+    // Firebase sync & Midtrans webhook
+    Route::post('/auth/firebase-sync', [V1AuthController::class, 'firebaseSync']);
+    Route::post('/payments/midtrans/callback', [V1MidtransPaymentController::class, 'callback']);
+
+    // Protected API endpoints (Laravel Sanctum + active user check)
+    Route::middleware(['auth:sanctum', 'active'])->group(function () {
+        // Auth & Profile
+        Route::get('/auth/me', [V1AuthController::class, 'me']);
+        Route::put('/profile', [V1AuthController::class, 'updateProfile']);
+        Route::post('/auth/logout', [V1AuthController::class, 'logout']);
+
+        // Learning materials (enforces enrollment for paid lessons)
+        Route::get('/courses/{id}/lessons', [V1LessonController::class, 'indexByCourse'])->whereNumber('id');
+        Route::get('/lessons/{id}', [V1LessonController::class, 'show'])->whereNumber('id');
+
+        // Shopping cart
+        Route::get('/cart', [V1CartController::class, 'show']);
+        Route::post('/cart/items', [V1CartController::class, 'storeItem']);
+        Route::put('/cart/items/{id}', [V1CartController::class, 'updateItem'])->whereNumber('id');
+        Route::delete('/cart/items/{id}', [V1CartController::class, 'destroyItem'])->whereNumber('id');
+
+        // Shipping (RajaOngkir + sandbox simulation fallback)
+        Route::post('/shipping/check-ongkir', [V1ShippingController::class, 'checkOngkir']);
+
+        // Orders & Midtrans Snap payment
+        Route::get('/orders', [V1OrderController::class, 'index']);
+        Route::post('/orders', [V1OrderController::class, 'store'])->middleware('throttle:api-orders');
+        Route::get('/orders/{id}', [V1OrderController::class, 'show'])->whereNumber('id');
+        Route::post('/payments/midtrans/create', [V1MidtransPaymentController::class, 'create']);
+
+        // My courses & learning progress
+        Route::get('/my-courses', [V1MyCourseController::class, 'index']);
+        Route::get('/my-courses/{id}', [V1MyCourseController::class, 'show'])->whereNumber('id');
+        Route::get('/lessons/{id}/progress', [V1LearningProgressController::class, 'show'])->whereNumber('id');
+        Route::post('/lessons/{id}/progress', [V1LearningProgressController::class, 'store'])->whereNumber('id');
+
+        // Notifications
+        Route::get('/notifications', [V1NotificationController::class, 'index']);
+        Route::put('/notifications/{id}/read', [V1NotificationController::class, 'markAsRead'])->whereNumber('id');
+    });
 });

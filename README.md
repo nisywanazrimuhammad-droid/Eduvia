@@ -29,19 +29,20 @@ Aplikasi mobile **EduVia - Mitra Pengajar** berbasis Flutter yang terintegrasi p
 
 ```text
 flutter_app_pengajar/
-├── backend_laravel/          # Backend Laravel 13 (REST API + AdminLTE 4 Web Panel)
+├── backend_laravel/          # Backend Terpadu Laravel 13 (REST API /api/* + /api/v1/* + AdminLTE 4)
 │   ├── app/Http/Controllers/
-│   │   ├── Api/              # 79 Endpoint REST API terproteksi Laravel Sanctum
-│   │   └── Admin/            # Controller Web Admin (/admin/*)
+│   │   ├── Api/              # Endpoint Mitra Pengajar & Jadwal Jitsi Meet (/api/*)
+│   │   ├── Api/V1/           # Endpoint Pelajar, Katalog, Cart, Order, Midtrans, Ongkir (/api/v1/*)
+│   │   └── Admin/            # Controller Web Admin (/admin/*, termasuk Pesanan & Pengiriman)
 │   ├── storage/app/firebase/ # Private Service Account JSON (di-ignore Git)
 │   ├── resources/views/admin/# Tampilan Blade AdminLTE v4 Bootstrap 5
-│   └── tests/Feature/        # PHPUnit Feature Test (API, Auth, FCM, Admin Panel)
+│   └── tests/Feature/        # PHPUnit Feature Test (API, Auth, FCM, Jitsi Meet, Midtrans, AdminLTE)
 ├── pengajar_app/             # Aplikasi Mobile Flutter (UI Figma EduVia)
 │   ├── android/app/          # Konfigurasi Android (id.eduvia.pengajar + google-services.json)
 │   ├── lib/
 │   │   ├── core/config/      # AppConfig (--dart-define API_BASE_URL)
 │   │   ├── core/state/       # AppState terhubung ke REST API
-│   │   └── services/         # ApiClient, FirebaseAuthService, FcmService, Course/Learning/Wallet API
+│   │   └── services/         # ApiClient, FirebaseAuthService, FcmService, LiveClassLauncher, API Services
 │   └── test/                 # Unit & Widget Tests
 ├── docs/                     # Dokumentasi Teknis UAS, ERD Database, & Postman Collection
 └── README.md                 # Panduan instalasi, arsitektur, & pengujian End-to-End

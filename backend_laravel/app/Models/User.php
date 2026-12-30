@@ -19,12 +19,14 @@ class User extends Authenticatable
     protected $fillable = [
         'role_id',
         'firebase_uid',
+        'auth_provider',
         'name',
         'email',
         'email_verified_at',
         'password',
         'avatar_url',
         'nip',
+        'nim',
         'title',
         'department',
         'faculty',
@@ -35,6 +37,8 @@ class User extends Authenticatable
         'latitude',
         'longitude',
         'is_verified',
+        'notification_enabled',
+        'is_active',
         'notify_new_submission',
         'notify_forum_discussion',
         'notify_deadline_reminder',
@@ -58,10 +62,27 @@ class User extends Authenticatable
             'latitude' => 'float',
             'longitude' => 'float',
             'is_verified' => 'boolean',
+            'notification_enabled' => 'boolean',
+            'is_active' => 'boolean',
             'notify_new_submission' => 'boolean',
             'notify_forum_discussion' => 'boolean',
             'notify_deadline_reminder' => 'boolean',
         ];
+    }
+
+    public function cart(): HasOne
+    {
+        return $this->hasOne(Cart::class);
+    }
+
+    public function orders(): HasMany
+    {
+        return $this->hasMany(Order::class);
+    }
+
+    public function learningProgress(): HasMany
+    {
+        return $this->hasMany(LearningProgress::class);
     }
 
     public function role(): BelongsTo

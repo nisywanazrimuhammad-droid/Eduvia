@@ -5,6 +5,7 @@ namespace App\Models;
 use Illuminate\Database\Eloquent\Factories\HasFactory;
 use Illuminate\Database\Eloquent\Model;
 use Illuminate\Database\Eloquent\Relations\BelongsTo;
+use Illuminate\Database\Eloquent\Relations\HasMany;
 
 class Enrollment extends Model
 {
@@ -13,6 +14,7 @@ class Enrollment extends Model
     protected $fillable = [
         'course_id',
         'student_id',
+        'order_id',
         'progress_percent',
         'completed_modules',
         'status',
@@ -39,5 +41,15 @@ class Enrollment extends Model
     public function student(): BelongsTo
     {
         return $this->belongsTo(User::class, 'student_id');
+    }
+
+    public function order(): BelongsTo
+    {
+        return $this->belongsTo(Order::class);
+    }
+
+    public function learningProgress(): HasMany
+    {
+        return $this->hasMany(LearningProgress::class);
     }
 }

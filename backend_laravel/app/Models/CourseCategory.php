@@ -14,7 +14,15 @@ class CourseCategory extends Model
         'name',
         'slug',
         'icon',
+        'is_active',
     ];
+
+    protected function casts(): array
+    {
+        return [
+            'is_active' => 'boolean',
+        ];
+    }
 
     public function courses(): HasMany
     {

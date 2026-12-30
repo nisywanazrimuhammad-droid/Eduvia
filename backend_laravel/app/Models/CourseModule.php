@@ -16,14 +16,21 @@ class CourseModule extends Model
         'description',
         'type',
         'file_url',
+        'thumbnail',
         'duration_label',
+        'duration_seconds',
         'sort_order',
+        'is_preview',
+        'is_published',
     ];
 
     protected function casts(): array
     {
         return [
+            'duration_seconds' => 'integer',
             'sort_order' => 'integer',
+            'is_preview' => 'boolean',
+            'is_published' => 'boolean',
         ];
     }
 
