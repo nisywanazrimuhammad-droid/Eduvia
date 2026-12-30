@@ -35,3 +35,7 @@ pengajar_app/.flutter-plugins-dependencies
 pengajar_app/android/app/debug/
 pengajar_app/android/app/profile/
 pengajar_app/android/app/release/
+
+# Local build artifacts (exceed GitHub 100 MB limit)
+builds/
+*.apk
