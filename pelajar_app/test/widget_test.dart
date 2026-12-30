@@ -16,8 +16,12 @@ import 'package:flutter_app/screens/cart_screen.dart';
 import 'package:flutter_app/screens/checkout_screen.dart';
 import 'package:flutter_app/screens/payment_success_screen.dart';
 import 'package:flutter_app/models/course_model.dart';
+import 'package:flutter_app/screens/midtrans_snap_webview_screen.dart';
+import 'package:flutter_app/screens/student_video_player_screen.dart';
 import 'package:flutter_app/services/app_service.dart';
+import 'package:flutter_app/services/student_api_service.dart';
 import 'package:flutter_app/services/user_session.dart';
+import 'package:flutter_app/utils/youtube_url_helper.dart';
 import 'package:flutter_app/main.dart';
 
 void main() {
@@ -1669,5 +1673,105 @@ void main() {
     // Tap Oke pada dialog sukses sandi
     await tester.tap(find.text('Oke'));
     await tester.pumpAndSettle();
+  });
+
+  testWidgets('CheckoutScreen displays E-Wallet option alongside VA and QRIS and supports selection', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(400, 800);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        debugShowCheckedModeBanner: false,
+        home: CheckoutScreen(),
+      ),
+    );
+
+    final ewalletFinder = find.text('E-Wallet (GoPay / DANA)');
+    await tester.ensureVisible(ewalletFinder);
+    expect(ewalletFinder, findsOneWidget);
+    await tester.tap(ewalletFinder);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Bayar dan mulai\nbelajar'));
+    await tester.pumpAndSettle();
+
+    expect(find.byType(PaymentSuccessScreen), findsOneWidget);
+  });
+
+  testWidgets('StudentVideoPlayerScreen and MidtransSnapWebViewScreen render cleanly in-app', (
+    WidgetTester tester,
+  ) async {
+    expect(
+      YouTubeUrlHelper.extractVideoId('https://www.youtube.com/watch?v=1ukSR1GRtMU'),
+      '1ukSR1GRtMU',
+    );
+    expect(
+      YouTubeUrlHelper.embedUrl('https://youtu.be/1ukSR1GRtMU'),
+      'https://www.youtube.com/embed/1ukSR1GRtMU?playsinline=1&rel=0',
+    );
+
+    const lesson1 = StudentLessonItem(
+      id: 11,
+      courseId: 1,
+      title: 'Pengenalan Flutter & Dart',
+      description: 'Tutorial awal widget Flutter.',
+      type: 'video',
+      fileUrl: 'https://www.youtube.com/watch?v=1ukSR1GRtMU',
+      durationLabel: '20 menit',
+      durationSeconds: 1200,
+    );
+    const lesson2 = StudentLessonItem(
+      id: 12,
+      courseId: 1,
+      title: 'State Management Dasar',
+      type: 'video',
+      fileUrl: 'https://youtu.be/UB1O30fR-EE',
+      durationLabel: '15 menit',
+    );
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: StudentVideoPlayerScreen(
+          courseTitle: 'Pemrograman Mobile',
+          initialLesson: lesson1,
+          allVideoLessons: [lesson1, lesson2],
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pemrograman Mobile'), findsOneWidget);
+    expect(find.text('Pengenalan Flutter & Dart'), findsWidgets);
+    expect(find.text('Tandai Selesai'), findsOneWidget);
+    expect(find.text('Daftar Video di Kelas Ini'), findsOneWidget);
+    expect(find.text('State Management Dasar'), findsOneWidget);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MidtransSnapWebViewScreen(
+          snap: MidtransSnapResult(
+            isSandboxMock: false,
+            snapToken: 'SNAP-123',
+            redirectUrl: 'https://app.sandbox.midtrans.com/snap/v2/vtweb/SNAP-123',
+            order: StudentOrderResult(
+              id: 99,
+              orderCode: 'EDV-TEST-099',
+              totalAmount: 199000,
+              status: 'pending',
+            ),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Pembayaran Midtrans'), findsOneWidget);
+    expect(find.text('EDV-TEST-099'), findsOneWidget);
+    expect(find.text('QRIS • VA Bank • E-Wallet'), findsOneWidget);
+    expect(find.text('Cek Status Bayar'), findsOneWidget);
   });
 }

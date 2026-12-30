@@ -23,7 +23,7 @@ class StoreOrderRequest extends FormRequest
                 'distinct',
                 Rule::exists('courses', 'id'),
             ],
-            'payment_method' => ['nullable', 'string', 'in:bca,bsi,cod,qris,mandiri'],
+            'payment_method' => ['nullable', 'string', 'in:bca,bsi,cod,qris,mandiri,ewallet,gopay'],
             'notes' => ['nullable', 'string', 'max:500'],
         ];
     }

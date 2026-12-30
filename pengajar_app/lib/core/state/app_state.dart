@@ -335,6 +335,44 @@ class AppState extends ChangeNotifier {
     }
   }
 
+  /// Perbarui modul lokal pada kursus
+  void updateModuleInCourse(String courseIdOrTitle, CourseModule updatedModule) {
+    final cIdx = courses.indexWhere(
+      (c) =>
+          c.id == courseIdOrTitle ||
+          '${c.backendId}' == courseIdOrTitle ||
+          c.title.toLowerCase() == courseIdOrTitle.toLowerCase(),
+    );
+    if (cIdx == -1) return;
+    final mIdx = courses[cIdx].modules.indexWhere(
+          (m) =>
+              m.id == updatedModule.id ||
+              (updatedModule.backendId != null &&
+                  m.backendId == updatedModule.backendId),
+        );
+    if (mIdx != -1) {
+      courses[cIdx].modules[mIdx] = updatedModule;
+      notifyListeners();
+    }
+  }
+
+  /// Hapus modul lokal dari kursus
+  void removeModuleFromCourse(String courseIdOrTitle, CourseModule module) {
+    final cIdx = courses.indexWhere(
+      (c) =>
+          c.id == courseIdOrTitle ||
+          '${c.backendId}' == courseIdOrTitle ||
+          c.title.toLowerCase() == courseIdOrTitle.toLowerCase(),
+    );
+    if (cIdx == -1) return;
+    courses[cIdx].modules.removeWhere(
+          (m) =>
+              m.id == module.id ||
+              (module.backendId != null && m.backendId == module.backendId),
+        );
+    notifyListeners();
+  }
+
   /// Cari kursus berdasarkan ID atau Judul
   Course? getCourse(String idOrTitle) {
     try {
@@ -685,6 +723,69 @@ class AppState extends ChangeNotifier {
     return createdModule;
   }
 
+  Future<CourseModule> updateModuleOnApi({
+    required String courseIdOrTitle,
+    required CourseModule existingModule,
+    required String title,
+    String? durationLabel,
+    String? description,
+    String? fileUrl,
+  }) async {
+    final target = getCourse(courseIdOrTitle);
+    final courseBackendId = target?.backendId;
+    final moduleBackendId = existingModule.backendId;
+
+    if (!isAuthenticated || courseBackendId == null || moduleBackendId == null) {
+      final updatedLocal = existingModule.copyWith(
+        title: title,
+        duration: (durationLabel != null && durationLabel.trim().isNotEmpty)
+            ? durationLabel.trim()
+            : existingModule.duration,
+        description: description ?? existingModule.description,
+        fileUrl: fileUrl,
+      );
+      updateModuleInCourse(courseIdOrTitle, updatedLocal);
+      _syncClassroomRepository();
+      return updatedLocal;
+    }
+
+    final payload = <String, dynamic>{
+      'title': title,
+      'type': existingModule.type,
+      if (durationLabel != null && durationLabel.trim().isNotEmpty)
+        'duration_label': durationLabel.trim(),
+      'description': ?description,
+      'file_url': (fileUrl != null && fileUrl.trim().isNotEmpty)
+          ? fileUrl.trim()
+          : null,
+    };
+
+    final moduleJson = await CourseApiService.instance.updateModule(
+      courseBackendId,
+      moduleBackendId,
+      payload,
+    );
+    final updatedModule = CourseModule.fromApiJson(moduleJson);
+    updateModuleInCourse(target!.id, updatedModule);
+    _syncClassroomRepository();
+    return updatedModule;
+  }
+
+  Future<void> deleteModuleOnApi({
+    required String courseIdOrTitle,
+    required CourseModule module,
+  }) async {
+    final target = getCourse(courseIdOrTitle);
+    final courseBackendId = target?.backendId;
+    final moduleBackendId = module.backendId;
+
+    if (isAuthenticated && courseBackendId != null && moduleBackendId != null) {
+      await CourseApiService.instance.deleteModule(courseBackendId, moduleBackendId);
+    }
+    removeModuleFromCourse(courseIdOrTitle, module);
+    _syncClassroomRepository();
+  }
+
   Future<void> refreshSchedules({String? dayOfWeek}) async {
     if (!isAuthenticated) return;
     isLoadingSchedules = true;
@@ -749,6 +850,75 @@ class AppState extends ChangeNotifier {
     _syncClassroomRepository();
     notifyListeners();
     return ScheduleModel.fromApiJson(createdJson);
+  }
+
+  Future<ScheduleModel> updateScheduleOnApi({
+    required int scheduleId,
+    required int courseId,
+    required String title,
+    required String dayOfWeek,
+    required String startTime,
+    required String endTime,
+    String? room,
+    String? locationName,
+    bool isOffline = false,
+    String? meetingUrl,
+  }) async {
+    final trimmedMeeting = meetingUrl?.trim();
+    final payload = <String, dynamic>{
+      'course_id': courseId,
+      'title': title,
+      'day_of_week': dayOfWeek,
+      'start_time': startTime,
+      'end_time': endTime,
+      'room': (room != null && room.trim().isNotEmpty) ? room.trim() : null,
+      'location_name':
+          (locationName != null && locationName.trim().isNotEmpty)
+              ? locationName.trim()
+              : null,
+      'is_offline': isOffline,
+      if (trimmedMeeting != null && trimmedMeeting.isNotEmpty)
+        'meeting_url': trimmedMeeting,
+    };
+
+    if (!isAuthenticated) {
+      final generatedUrl = (trimmedMeeting != null && trimmedMeeting.isNotEmpty)
+          ? trimmedMeeting
+          : 'https://meet.jit.si/EduVia-$courseId-${DateTime.now().millisecondsSinceEpoch.toString().substring(7)}';
+      final localJson = {
+        ...payload,
+        'id': scheduleId,
+        'meeting_url': generatedUrl,
+      };
+      final idx = schedules.indexWhere((s) => s['id'] == scheduleId);
+      if (idx != -1) {
+        schedules[idx] = localJson;
+      }
+      _syncClassroomRepository();
+      notifyListeners();
+      return ScheduleModel.fromApiJson(localJson);
+    }
+
+    final updatedJson =
+        await CourseApiService.instance.updateSchedule(scheduleId, payload);
+    final idx = schedules.indexWhere((s) => s['id'] == scheduleId);
+    if (idx != -1) {
+      schedules[idx] = updatedJson;
+    } else {
+      schedules.insert(0, updatedJson);
+    }
+    _syncClassroomRepository();
+    notifyListeners();
+    return ScheduleModel.fromApiJson(updatedJson);
+  }
+
+  Future<void> deleteScheduleOnApi(int scheduleId) async {
+    if (isAuthenticated) {
+      await CourseApiService.instance.deleteSchedule(scheduleId);
+    }
+    schedules.removeWhere((s) => s['id'] == scheduleId);
+    _syncClassroomRepository();
+    notifyListeners();
   }
 
   Future<void> refreshEnrollments({int? courseId}) async {

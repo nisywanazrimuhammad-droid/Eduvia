@@ -4,6 +4,7 @@ import '../../../core/state/app_state.dart';
 import '../../../core/theme/app_colors.dart';
 import '../../../core/widgets/custom_card.dart';
 import '../../../data/dummy_repository.dart';
+import '../../../models/schedule_model.dart';
 import '../../../services/api_client.dart';
 import '../../../services/live_class_launcher.dart';
 import '../../course/screens/class_detail_screen.dart';
@@ -81,6 +82,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   }
 
   void _showScheduleDetailSheet({
+    ScheduleModel? schedule,
     required String title,
     required String? subtitleCourse,
     required String timeText,
@@ -294,6 +296,48 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                     ),
                   ],
                 ),
+                if (schedule != null && schedule.backendId != null) ...[
+                  const SizedBox(height: 10),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            Navigator.pop(sheetCtx);
+                            _showEditScheduleSheet(schedule);
+                          },
+                          icon: const Icon(Icons.edit_calendar_rounded, size: 17),
+                          label: const Text('Atur Jadwal'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.textDark,
+                            side: const BorderSide(color: AppColors.border),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          onPressed: () {
+                            Navigator.pop(sheetCtx);
+                            _confirmDeleteSchedule(schedule);
+                          },
+                          icon: const Icon(Icons.delete_outline_rounded, size: 17),
+                          label: const Text('Hapus Jadwal'),
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: AppColors.redAlert,
+                            side: const BorderSide(color: Color(0xFFFCA5A5)),
+                            shape: RoundedRectangleBorder(
+                              borderRadius: BorderRadius.circular(12),
+                            ),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),
@@ -302,7 +346,58 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
     );
   }
 
-  Future<void> _showAddScheduleSheet() async {
+  Future<void> _showAddScheduleSheet() => _showScheduleFormSheet();
+
+  Future<void> _showEditScheduleSheet(ScheduleModel existing) =>
+      _showScheduleFormSheet(existing: existing);
+
+  Future<void> _confirmDeleteSchedule(ScheduleModel schedule) async {
+    if (schedule.backendId == null) return;
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (dialogCtx) => AlertDialog(
+        backgroundColor: Colors.white,
+        shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(16)),
+        title: const Text(
+          'Hapus Jadwal Mengajar?',
+          style: TextStyle(fontSize: 16, fontWeight: FontWeight.bold),
+        ),
+        content: Text(
+          'Jadwal "${schedule.title}" akan dihapus dari daftar mengajar.',
+          style: const TextStyle(fontSize: 13.5, color: AppColors.textSubtitle),
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.pop(dialogCtx, false),
+            child: const Text('Batal'),
+          ),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(dialogCtx, true),
+            style: ElevatedButton.styleFrom(
+              backgroundColor: AppColors.redAlert,
+              foregroundColor: Colors.white,
+              elevation: 0,
+            ),
+            child: const Text('Hapus'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+    try {
+      await AppState.instance.deleteScheduleOnApi(schedule.backendId!);
+      if (mounted) {
+        _showSnackBar('Jadwal mengajar berhasil dihapus.', isSuccess: true);
+      }
+    } on ApiException catch (e) {
+      if (mounted) _showSnackBar(e.message, isError: true);
+    } catch (e) {
+      if (mounted) _showSnackBar('Gagal menghapus jadwal: $e', isError: true);
+    }
+  }
+
+  Future<void> _showScheduleFormSheet({ScheduleModel? existing}) async {
+    final isEditing = existing != null;
     var courses = AppState.instance.courses
         .where((c) => c.backendId != null)
         .toList();
@@ -315,7 +410,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       } catch (_) {}
     }
     if (!mounted) return;
-    if (courses.isEmpty && AppState.instance.isAuthenticated) {
+    if (!isEditing && courses.isEmpty && AppState.instance.isAuthenticated) {
       _showSnackBar(
         'Buat kelas terlebih dahulu sebelum menambahkan jadwal.',
         isError: true,
@@ -323,16 +418,29 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       return;
     }
 
-    int? selectedCourseId = courses.isNotEmpty ? courses.first.backendId : 1;
-    final titleCtrl = TextEditingController();
-    final startCtrl = TextEditingController(text: '08:00');
-    final endCtrl = TextEditingController(text: '10:00');
-    final roomCtrl = TextEditingController();
-    final meetingUrlCtrl = TextEditingController();
-    String selectedDay = 'Senin';
-    bool isOffline = false;
-    bool isSubmitting = false;
+    int? selectedCourseId = existing?.courseId ??
+        (courses.isNotEmpty ? courses.first.backendId : 1);
+    if (courses.isNotEmpty &&
+        !courses.any((c) => c.backendId == selectedCourseId)) {
+      selectedCourseId = courses.first.backendId;
+    }
 
+    String toShortTime(String? raw, String fallback) {
+      if (raw == null || raw.trim().isEmpty) return fallback;
+      final parts = raw.trim().split(':');
+      return parts.length >= 2 ? '${parts[0]}:${parts[1]}' : raw.trim();
+    }
+
+    final titleCtrl = TextEditingController(text: existing?.title ?? '');
+    final startCtrl = TextEditingController(
+      text: toShortTime(existing?.startTime, '08:00'),
+    );
+    final endCtrl = TextEditingController(
+      text: toShortTime(existing?.endTime, '10:00'),
+    );
+    final roomCtrl = TextEditingController(text: existing?.room ?? '');
+    final meetingUrlCtrl =
+        TextEditingController(text: existing?.meetingUrl ?? '');
     const days = [
       'Senin',
       'Selasa',
@@ -342,6 +450,12 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
       'Sabtu',
       'Minggu',
     ];
+    String selectedDay =
+        (existing != null && days.contains(existing.dayOfWeek))
+            ? existing.dayOfWeek
+            : 'Senin';
+    bool isOffline = existing?.isOffline ?? false;
+    bool isSubmitting = false;
 
     showModalBottomSheet<void>(
       context: context,
@@ -377,9 +491,11 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                         ),
                       ),
                       const SizedBox(height: 16),
-                      const Text(
-                        'Tambah Jadwal Mengajar',
-                        style: TextStyle(
+                      Text(
+                        isEditing
+                            ? 'Atur / Edit Jadwal Mengajar'
+                            : 'Tambah Jadwal Mengajar',
+                        style: const TextStyle(
                           fontSize: 17,
                           fontWeight: FontWeight.bold,
                           color: AppColors.textDark,
@@ -584,21 +700,42 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
 
                                   setModalState(() => isSubmitting = true);
                                   try {
-                                    await AppState.instance.createScheduleOnApi(
-                                      courseId: selectedCourseId ?? 1,
-                                      title: title,
-                                      dayOfWeek: selectedDay,
-                                      startTime: startCtrl.text.trim(),
-                                      endTime: endCtrl.text.trim(),
-                                      room: roomCtrl.text.trim(),
-                                      isOffline: isOffline,
-                                      meetingUrl: meetingUrlCtrl.text.trim(),
-                                    );
+                                    if (isEditing &&
+                                        existing.backendId != null) {
+                                      await AppState.instance
+                                          .updateScheduleOnApi(
+                                        scheduleId: existing.backendId!,
+                                        courseId: selectedCourseId ??
+                                            existing.courseId ??
+                                            1,
+                                        title: title,
+                                        dayOfWeek: selectedDay,
+                                        startTime: startCtrl.text.trim(),
+                                        endTime: endCtrl.text.trim(),
+                                        room: roomCtrl.text.trim(),
+                                        isOffline: isOffline,
+                                        meetingUrl: meetingUrlCtrl.text.trim(),
+                                      );
+                                    } else {
+                                      await AppState.instance
+                                          .createScheduleOnApi(
+                                        courseId: selectedCourseId ?? 1,
+                                        title: title,
+                                        dayOfWeek: selectedDay,
+                                        startTime: startCtrl.text.trim(),
+                                        endTime: endCtrl.text.trim(),
+                                        room: roomCtrl.text.trim(),
+                                        isOffline: isOffline,
+                                        meetingUrl: meetingUrlCtrl.text.trim(),
+                                      );
+                                    }
                                     if (sheetCtx.mounted) {
                                       Navigator.pop(sheetCtx);
                                     }
                                     _showSnackBar(
-                                      'Jadwal & link Jitsi Meet berhasil dibuat!',
+                                      isEditing
+                                          ? 'Jadwal mengajar berhasil diperbarui!'
+                                          : 'Jadwal & link Jitsi Meet berhasil dibuat!',
                                       isSuccess: true,
                                     );
                                   } on ApiException catch (e) {
@@ -651,6 +788,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
   }
 
   Widget _buildScheduleCard({
+    ScheduleModel? schedule,
     required String title,
     String? courseTitle,
     required String timeText,
@@ -666,6 +804,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
 
     return CustomCard(
       onTap: () => _showScheduleDetailSheet(
+        schedule: schedule,
         title: title,
         subtitleCourse: courseTitle,
         timeText: timeText,
@@ -774,6 +913,18 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                 ),
               ),
               const SizedBox(width: 4),
+              if (schedule != null && schedule.backendId != null)
+                IconButton(
+                  icon: const Icon(
+                    Icons.edit_outlined,
+                    size: 18,
+                    color: AppColors.buttonPurple,
+                  ),
+                  tooltip: 'Atur Jadwal',
+                  onPressed: () => _showEditScheduleSheet(schedule),
+                  padding: EdgeInsets.zero,
+                  constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                ),
               IconButton(
                 icon: const Icon(
                   Icons.arrow_forward_ios_rounded,
@@ -988,6 +1139,7 @@ class _ScheduleScreenState extends State<ScheduleScreen> {
                 if (useApiSchedules)
                   ...apiScheduleModels.map((sch) {
                     return _buildScheduleCard(
+                      schedule: sch,
                       title: sch.title,
                       courseTitle: sch.courseTitle,
                       timeText: '${sch.dayOfWeek}, ${sch.formattedTimeRange}',

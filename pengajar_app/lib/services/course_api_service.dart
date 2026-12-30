@@ -189,6 +189,15 @@ class CourseApiService {
     return ScheduleModel.fromApiJson(updated);
   }
 
+  Future<Map<String, dynamic>> inspectYouTubeUrl(String url) async {
+    final response = await ApiClient.instance.post(
+      '/youtube/inspect',
+      body: {'url': url.trim()},
+    );
+    final data = response['data'];
+    return data is Map<String, dynamic> ? data : <String, dynamic>{};
+  }
+
   List<Map<String, dynamic>> _extractList(dynamic raw) {
     if (raw is List) {
       return raw

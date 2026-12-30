@@ -646,6 +646,9 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                                         duration: mod.duration.contains('•')
                                             ? mod.duration.split('•')[0].trim()
                                             : mod.duration,
+                                        videoUrl: mod.fileUrl,
+                                        description: mod.description ??
+                                            'Pelajari materi video ini secara bertahap dan cek tautan YouTube yang terhubung.',
                                       ),
                                     ),
                                   );
@@ -726,7 +729,33 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                                       ),
                                     ),
 
-                                    // Trailing: Ikon Play Ungu atau Dokumen
+                                    // Trailing: Edit Video (YouTube link) & Ikon Play / Dokumen
+                                    if (isVideo)
+                                      IconButton(
+                                        tooltip: 'Edit Modul / Link YouTube',
+                                        icon: const Icon(
+                                          Icons.edit_outlined,
+                                          color: Color(0xFF6E7191),
+                                          size: 20,
+                                        ),
+                                        onPressed: () {
+                                          Navigator.push(
+                                            context,
+                                            MaterialPageRoute(
+                                              builder: (context) =>
+                                                  AddVideoMaterialScreen(
+                                                courseTitle: course.title,
+                                                initialModule: mod,
+                                              ),
+                                            ),
+                                          );
+                                        },
+                                        padding: EdgeInsets.zero,
+                                        constraints: const BoxConstraints(
+                                          minWidth: 32,
+                                          minHeight: 32,
+                                        ),
+                                      ),
                                     Icon(
                                       isVideo ? Icons.play_arrow_rounded : Icons.description_outlined,
                                       color: AppColors.buttonPurple,

@@ -10,6 +10,7 @@ use App\Http\Resources\CourseModuleResource;
 use App\Models\Course;
 use App\Models\CourseModule;
 use App\Services\CourseMediaStorageService;
+use App\Services\YouTubeService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
 
@@ -39,7 +40,8 @@ class CourseModuleController extends Controller
     public function store(
         StoreCourseModuleRequest $request,
         Course $course,
-        CourseMediaStorageService $mediaStorage
+        CourseMediaStorageService $mediaStorage,
+        YouTubeService $youtubeService
     ): JsonResponse {
         if (! $this->isOwnerOrAdmin($request->user(), $course->instructor_id)) {
             return $this->errorResponse('Anda hanya dapat menambahkan modul ke kelas milik Anda sendiri.', 403);
@@ -48,6 +50,9 @@ class CourseModuleController extends Controller
         $validated = $request->validated();
         $type = $validated['type'];
         $fileUrl = $validated['file_url'] ?? null;
+        $thumbnail = null;
+        $durationLabel = $validated['duration_label'] ?? null;
+        $durationSeconds = 0;
 
         if ($request->hasFile('pdf_file')) {
             if ($type !== 'pdf') {
@@ -58,6 +63,16 @@ class CourseModuleController extends Controller
             }
             $stored = $mediaStorage->storePdfModule($request->file('pdf_file'));
             $fileUrl = $stored['url'];
+        } elseif ($type === 'video' && is_string($fileUrl) && trim($fileUrl) !== '') {
+            $hasYouTubeApiKey = trim((string) config('services.youtube.api_key', '')) !== '';
+            $ytMeta = $youtubeService->inspectUrl($fileUrl, $hasYouTubeApiKey);
+            if ($ytMeta !== null) {
+                $thumbnail = $ytMeta['thumbnail_url'] ?? null;
+                $durationSeconds = (int) ($ytMeta['duration_seconds'] ?? 0);
+                if (($durationLabel === null || trim($durationLabel) === '') && ! empty($ytMeta['duration_label'])) {
+                    $durationLabel = $ytMeta['duration_label'];
+                }
+            }
         }
 
         $nextOrder = ((int) $course->modules()->max('sort_order')) + 1;
@@ -67,7 +82,9 @@ class CourseModuleController extends Controller
             'description' => $validated['description'] ?? null,
             'type' => $type,
             'file_url' => $fileUrl,
-            'duration_label' => $validated['duration_label'] ?? null,
+            'thumbnail' => $thumbnail,
+            'duration_label' => $durationLabel,
+            'duration_seconds' => $durationSeconds,
             'sort_order' => $validated['sort_order'] ?? $nextOrder,
         ]);
 
@@ -82,7 +99,8 @@ class CourseModuleController extends Controller
         UpdateCourseModuleRequest $request,
         Course $course,
         CourseModule $module,
-        CourseMediaStorageService $mediaStorage
+        CourseMediaStorageService $mediaStorage,
+        YouTubeService $youtubeService
     ): JsonResponse {
         if ($module->course_id !== $course->id) {
             return $this->errorResponse('Modul tidak ditemukan pada kelas ini.', 404);
@@ -105,6 +123,21 @@ class CourseModuleController extends Controller
             }
             $stored = $mediaStorage->storePdfModule($request->file('pdf_file'));
             $validated['file_url'] = $stored['url'];
+        } elseif ($targetType === 'video' && array_key_exists('file_url', $validated)) {
+            $newUrl = is_string($validated['file_url']) ? trim($validated['file_url']) : '';
+            if ($newUrl !== '') {
+                $hasYouTubeApiKey = trim((string) config('services.youtube.api_key', '')) !== '';
+                $ytMeta = $youtubeService->inspectUrl($newUrl, $hasYouTubeApiKey);
+                if ($ytMeta !== null) {
+                    $validated['thumbnail'] = $ytMeta['thumbnail_url'] ?? $module->thumbnail;
+                    if (($ytMeta['duration_seconds'] ?? 0) > 0) {
+                        $validated['duration_seconds'] = (int) $ytMeta['duration_seconds'];
+                    }
+                    if (empty($validated['duration_label']) && empty($module->duration_label) && ! empty($ytMeta['duration_label'])) {
+                        $validated['duration_label'] = $ytMeta['duration_label'];
+                    }
+                }
+            }
         }
 
         $module->update($validated);

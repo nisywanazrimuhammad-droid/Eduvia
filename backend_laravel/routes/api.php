@@ -27,6 +27,7 @@ use App\Http\Controllers\Api\V1\NotificationController as V1NotificationControll
 use App\Http\Controllers\Api\V1\OrderController as V1OrderController;
 use App\Http\Controllers\Api\V1\ShippingController as V1ShippingController;
 use App\Http\Controllers\Api\WalletController;
+use App\Http\Controllers\Api\YouTubeController;
 use Illuminate\Http\Request;
 use Illuminate\Support\Facades\DB;
 use Illuminate\Support\Facades\Route;
@@ -39,6 +40,7 @@ Route::get('/health', function () {
         $firebaseCredentialsPath = (string) (config('firebase.projects.app.credentials') ?? '');
         $midtransKey = (string) (config('services.midtrans.server_key') ?? '');
         $rajaOngkirKey = (string) (config('services.rajaongkir.api_key') ?? '');
+        $youtubeKey = trim((string) (config('services.youtube.api_key') ?? ''));
 
         return response()->json([
             'success' => true,
@@ -55,6 +57,7 @@ Route::get('/health', function () {
                         ? ((bool) config('services.midtrans.is_production') ? 'production' : 'sandbox')
                         : 'mock',
                     'rajaongkir_mode' => $rajaOngkirKey !== '' ? 'live' : 'mock',
+                    'youtube_mode' => $youtubeKey !== '' ? 'data_api_v3' : 'url_parser',
                 ],
             ],
         ]);
@@ -128,6 +131,8 @@ Route::middleware('auth:sanctum')->group(function () {
             ->whereNumber(['course', 'module']);
         Route::delete('/courses/{course}/modules/{module}', [CourseModuleController::class, 'destroy'])
             ->whereNumber(['course', 'module']);
+
+        Route::post('/youtube/inspect', [YouTubeController::class, 'inspect']);
     });
 
     // Schedules

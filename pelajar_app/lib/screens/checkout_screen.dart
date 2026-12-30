@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import '../models/course_model.dart';
 import '../services/api_client.dart';
 import '../services/app_service.dart';
-import '../services/live_class_launcher.dart';
 import '../services/student_api_service.dart';
 import '../services/user_session.dart';
 import '../widgets/course_thumbnail.dart';
+import 'midtrans_snap_webview_screen.dart';
 import 'payment_success_screen.dart';
 import 'main_navigation_screen.dart';
 
@@ -160,6 +160,27 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
             ),
           ),
         ],
+      ),
+    ),
+    // 6. E-Wallet (GoPay / ShopeePay / DANA)
+    PaymentMethodOption(
+      id: 'ewallet',
+      name: 'E-Wallet (GoPay / DANA)',
+      logo: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+        decoration: BoxDecoration(
+          color: const Color(0xFFE0F7FA),
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(color: const Color(0xFF00A39D), width: 1),
+        ),
+        child: const Text(
+          'WALLET',
+          style: TextStyle(
+            color: Color(0xFF00796B),
+            fontWeight: FontWeight.w800,
+            fontSize: 9,
+          ),
+        ),
       ),
     ),
   ];
@@ -432,11 +453,13 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
           );
         }
       } else {
-        if (snap.redirectUrl.isNotEmpty) {
-          await LiveClassLauncher.launch(snap.redirectUrl);
-        }
-        if (!mounted) return;
-        final paid = await _showMidtransWaitingDialog(snap);
+        final paid = await Navigator.push<bool>(
+              context,
+              MaterialPageRoute(
+                builder: (context) => MidtransSnapWebViewScreen(snap: snap),
+              ),
+            ) ??
+            false;
         if (paid && mounted) {
           await AppService.instance.refreshMyCoursesFromApi();
           await AppService.instance.refreshCartFromApi();
@@ -535,86 +558,6 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
                       child: CircularProgressIndicator(strokeWidth: 2),
                     )
                   : const Text('Konfirmasi Bayar Sekarang'),
-            ),
-          ],
-        ),
-      ),
-    );
-    return result == true;
-  }
-
-  Future<bool> _showMidtransWaitingDialog(MidtransSnapResult snap) async {
-    bool isChecking = false;
-    final result = await showDialog<bool>(
-      context: context,
-      barrierDismissible: false,
-      builder: (dialogCtx) => StatefulBuilder(
-        builder: (sbCtx, setDialogState) => AlertDialog(
-          backgroundColor: Colors.white,
-          shape: RoundedRectangleBorder(
-            borderRadius: BorderRadius.circular(14),
-          ),
-          title: const Text(
-            'Selesaikan Pembayaran Midtrans',
-            style: TextStyle(fontSize: 15, fontWeight: FontWeight.bold),
-          ),
-          content: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text('Order: ${snap.order.orderCode}',
-                  style: const TextStyle(fontSize: 12)),
-              const SizedBox(height: 6),
-              const Text(
-                'Selesaikan pembayaran pada halaman Midtrans Snap lalu tekan tombol cek status di bawah.',
-                style: TextStyle(fontSize: 11.5, color: Colors.black87),
-              ),
-            ],
-          ),
-          actions: [
-            if (snap.redirectUrl.isNotEmpty)
-              TextButton(
-                onPressed: () => LiveClassLauncher.launch(snap.redirectUrl),
-                child: const Text('Buka Ulang Snap'),
-              ),
-            ElevatedButton(
-              onPressed: isChecking
-                  ? null
-                  : () async {
-                      setDialogState(() => isChecking = true);
-                      try {
-                        final latest = await StudentApiService.instance
-                            .fetchOrderDetail(snap.order.id);
-                        if (latest.status.toUpperCase() == 'PAID') {
-                          if (dialogCtx.mounted) {
-                            Navigator.pop(dialogCtx, true);
-                          }
-                          return;
-                        }
-                        if (sbCtx.mounted) {
-                          setDialogState(() => isChecking = false);
-                          ScaffoldMessenger.of(sbCtx).showSnackBar(
-                            SnackBar(
-                              content: Text(
-                                'Status pesanan saat ini: ${latest.status}',
-                              ),
-                            ),
-                          );
-                        }
-                      } catch (e) {
-                        if (sbCtx.mounted) {
-                          setDialogState(() => isChecking = false);
-                          ScaffoldMessenger.of(sbCtx).showSnackBar(
-                            SnackBar(content: Text('Gagal cek status: $e')),
-                          );
-                        }
-                      }
-                    },
-              style: ElevatedButton.styleFrom(
-                backgroundColor: cyanAppBar,
-                foregroundColor: Colors.black,
-              ),
-              child: const Text('Cek Status Pembayaran'),
             ),
           ],
         ),

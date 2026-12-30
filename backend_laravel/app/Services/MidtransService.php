@@ -93,20 +93,51 @@ class MidtransService
                 }
 
                 try {
+                    $selectedMethod = strtolower((string) ($lockedOrder->payments()->latest('id')->value('payment_method') ?? ''));
+                    $enabledPayments = match ($selectedMethod) {
+                        'qris' => ['other_qris', 'gopay'],
+                        'ewallet', 'gopay' => ['gopay', 'shopeepay'],
+                        'bca' => ['bca_va'],
+                        'mandiri' => ['echannel'],
+                        'bsi' => ['permata_va', 'bni_va', 'bri_va', 'other_va'],
+                        default => [
+                            'bca_va',
+                            'echannel',
+                            'bni_va',
+                            'bri_va',
+                            'permata_va',
+                            'other_va',
+                            'other_qris',
+                            'gopay',
+                            'shopeepay',
+                        ],
+                    };
+
+                    $snapPayload = [
+                        'transaction_details' => [
+                            'order_id' => $lockedOrder->order_code,
+                            'gross_amount' => $grossAmount,
+                        ],
+                        'customer_details' => [
+                            'first_name' => $user->name,
+                            'email' => $user->email,
+                        ],
+                        'item_details' => $itemDetails,
+                        'enabled_payments' => $enabledPayments,
+                    ];
+
                     $response = Http::withBasicAuth($serverKey, '')
                         ->acceptJson()
                         ->timeout(15)
-                        ->post($snapUrl, [
-                            'transaction_details' => [
-                                'order_id' => $lockedOrder->order_code,
-                                'gross_amount' => $grossAmount,
-                            ],
-                            'customer_details' => [
-                                'first_name' => $user->name,
-                                'email' => $user->email,
-                            ],
-                            'item_details' => $itemDetails,
-                        ]);
+                        ->post($snapUrl, $snapPayload);
+
+                    if ($response->status() === 400) {
+                        unset($snapPayload['enabled_payments']);
+                        $response = Http::withBasicAuth($serverKey, '')
+                            ->acceptJson()
+                            ->timeout(15)
+                            ->post($snapUrl, $snapPayload);
+                    }
 
                     if ($response->successful()) {
                         $snapToken = $response->json('token');

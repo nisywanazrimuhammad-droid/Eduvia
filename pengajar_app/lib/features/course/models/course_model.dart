@@ -8,6 +8,7 @@ class CourseModule {
   final String type; // 'video' | 'pdf' | 'article' | 'quiz'
   final String? description;
   final String? fileUrl;
+  final String? thumbnail;
   final int sortOrder;
 
   const CourseModule({
@@ -18,8 +19,33 @@ class CourseModule {
     this.backendId,
     this.description,
     this.fileUrl,
+    this.thumbnail,
     this.sortOrder = 1,
   });
+
+  CourseModule copyWith({
+    String? id,
+    int? backendId,
+    String? title,
+    String? duration,
+    String? type,
+    String? description,
+    String? fileUrl,
+    String? thumbnail,
+    int? sortOrder,
+  }) {
+    return CourseModule(
+      id: id ?? this.id,
+      backendId: backendId ?? this.backendId,
+      title: title ?? this.title,
+      duration: duration ?? this.duration,
+      type: type ?? this.type,
+      description: description ?? this.description,
+      fileUrl: fileUrl ?? this.fileUrl,
+      thumbnail: thumbnail ?? this.thumbnail,
+      sortOrder: sortOrder ?? this.sortOrder,
+    );
+  }
 
   factory CourseModule.fromApiJson(Map<String, dynamic> json) {
     final rawId = json['id'];
@@ -37,6 +63,7 @@ class CourseModule {
       type: type,
       description: json['description']?.toString(),
       fileUrl: json['file_url']?.toString(),
+      thumbnail: json['thumbnail']?.toString(),
       sortOrder: (json['sort_order'] as num?)?.toInt() ?? 1,
     );
   }

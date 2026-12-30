@@ -4,12 +4,14 @@ import '../models/course_model.dart';
 import '../services/app_service.dart';
 import '../services/live_class_launcher.dart';
 import '../services/student_api_service.dart';
+import '../utils/youtube_url_helper.dart';
 import '../widgets/course_thumbnail.dart';
 import 'interactive/course_assignments_screen.dart';
 import 'interactive/course_chat_screen.dart';
 import 'interactive/course_discussion_screen.dart';
 import 'interactive/student_certificate_screen.dart';
 import 'main_navigation_screen.dart';
+import 'student_video_player_screen.dart';
 
 /// Halaman Detail Materi & Jadwal Kelas Live (Jitsi Meet) Kursus Saya.
 /// Mempertahankan 3 kartu Figma untuk mode demo lokal sekaligus terhubung ke
@@ -201,6 +203,31 @@ class _CourseVideosScreenState extends State<CourseVideosScreen> {
           ),
         ),
       );
+      return;
+    }
+
+    if (lesson.isVideo) {
+      final videoLessons = _lessons
+          .where((item) => item.isVideo && item.hasPlayableUrl)
+          .toList();
+      final updatedLesson = await Navigator.push<StudentLessonItem>(
+        context,
+        MaterialPageRoute(
+          builder: (_) => StudentVideoPlayerScreen(
+            courseTitle: widget.course.title,
+            initialLesson: lesson,
+            allVideoLessons: videoLessons.isNotEmpty ? videoLessons : [lesson],
+          ),
+        ),
+      );
+      if (updatedLesson != null && mounted) {
+        setState(() {
+          _lessons = _lessons
+              .map((item) =>
+                  item.id == updatedLesson.id ? updatedLesson : item)
+              .toList();
+        });
+      }
       return;
     }
 
@@ -676,7 +703,7 @@ class _CourseVideosScreenState extends State<CourseVideosScreen> {
                   ),
                   const SizedBox(height: 2),
                   Text(
-                    '${lesson.type.toUpperCase()} • ${lesson.displayDuration}',
+                    '${YouTubeUrlHelper.isYouTubeUrl(lesson.fileUrl) ? 'YOUTUBE' : lesson.type.toUpperCase()} • ${lesson.displayDuration}',
                     style: const TextStyle(
                       fontSize: 10.5,
                       color: Color(0xFF666666),

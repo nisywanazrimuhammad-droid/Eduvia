@@ -57,7 +57,9 @@ import 'package:flutter_app/features/course/widgets/course_modals.dart';
 import 'package:flutter_app/features/wallet/screens/wallet_screen.dart';
 import 'package:flutter_app/core/state/app_state.dart';
 import 'package:flutter_app/features/course/models/course_model.dart';
+import 'package:flutter_app/features/home/screens/schedule_screen.dart';
 import 'package:flutter_app/models/lecturer_model.dart';
+import 'package:flutter_app/utils/youtube_url_helper.dart';
 
 void main() {
   testWidgets('SplashScreen renders EduVia elements', (WidgetTester tester) async {
@@ -1149,5 +1151,91 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(find.text('Rp 1.450.000'), findsOneWidget);
+  });
+
+  testWidgets('YouTubeUrlHelper extracts IDs and AddVideoMaterialScreen supports paste and edit YouTube link', (WidgetTester tester) async {
+    expect(YouTubeUrlHelper.extractVideoId('https://youtu.be/dQw4w9WgXcQ?t=5'), 'dQw4w9WgXcQ');
+    expect(YouTubeUrlHelper.extractVideoId('https://www.youtube.com/watch?v=UB1O30fR-EE'), 'UB1O30fR-EE');
+    expect(YouTubeUrlHelper.extractVideoId('https://www.youtube.com/shorts/1ukSR1GRtMU'), '1ukSR1GRtMU');
+    expect(YouTubeUrlHelper.embedUrl('https://youtu.be/dQw4w9WgXcQ'), 'https://www.youtube.com/embed/dQw4w9WgXcQ?playsinline=1&rel=0');
+
+    AppState.instance.reset();
+    final initialLen = AppState.instance.courses.first.modules.length;
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: AddVideoMaterialScreen(courseTitle: 'Pemrograman Web'),
+      ),
+    );
+
+    await tester.enterText(find.byType(TextFormField).first, 'Integrasi YouTube Materi');
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Tempel link: https://youtu.be/...'),
+      'https://youtu.be/dQw4w9WgXcQ',
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('ID YouTube: dQw4w9WgXcQ'), findsOneWidget);
+    expect(find.text('▶ Cek Preview Video'), findsOneWidget);
+
+    await tester.tap(find.text('Simpan Video'));
+    await tester.pumpAndSettle();
+
+    expect(AppState.instance.courses.first.modules.length, initialLen + 1);
+    final created = AppState.instance.courses.first.modules.last;
+    expect(created.title, 'Integrasi YouTube Materi');
+    expect(created.fileUrl, 'https://www.youtube.com/watch?v=dQw4w9WgXcQ');
+
+    // Edit existing module
+    await tester.pumpWidget(
+      MaterialApp(
+        key: const ValueKey('edit_video_test_app'),
+        home: AddVideoMaterialScreen(
+          courseTitle: 'Pemrograman Web',
+          initialModule: created,
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Edit Video Materi'), findsOneWidget);
+    await tester.enterText(find.byType(TextFormField).first, 'Integrasi YouTube Revisi');
+    await tester.enterText(
+      find.widgetWithText(TextField, 'Tempel link: https://youtu.be/...'),
+      'https://www.youtube.com/watch?v=UB1O30fR-EE',
+    );
+    await tester.tap(find.text('Simpan Video'));
+    await tester.pumpAndSettle();
+
+    expect(AppState.instance.courses.first.modules.last.title, 'Integrasi YouTube Revisi');
+    expect(
+      AppState.instance.courses.first.modules.last.fileUrl,
+      'https://www.youtube.com/watch?v=UB1O30fR-EE',
+    );
+  });
+
+  testWidgets('VideoPlayerPreviewScreen renders YouTube launch button safely and ScheduleScreen builds', (WidgetTester tester) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: VideoPlayerPreviewScreen(
+          title: 'HTML Dasar',
+          moduleTitle: 'Belajar HTML5',
+          duration: '15 menit',
+          videoUrl: 'https://youtu.be/dQw4w9WgXcQ',
+        ),
+      ),
+    );
+
+    expect(find.text('Buka Video di YouTube (dQw4w9WgXcQ)'), findsOneWidget);
+
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: ScheduleScreen(),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.text('Jadwal Mengajar Dosen'), findsOneWidget);
+    expect(find.text('Mulai Kelas Live'), findsWidgets);
   });
 }

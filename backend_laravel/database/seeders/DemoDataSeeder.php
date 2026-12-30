@@ -219,7 +219,10 @@ class DemoDataSeeder extends Seeder
             [
                 'description' => 'Membahas struktur dokumen HTML5, semantik tag, dan praktik terbaik.',
                 'type' => 'video',
-                'duration_label' => '15 menit • Video HD',
+                'file_url' => 'https://www.youtube.com/watch?v=UB1O30fR-EE',
+                'thumbnail' => 'https://img.youtube.com/vi/UB1O30fR-EE/hqdefault.jpg',
+                'duration_label' => '15 menit • YouTube HD',
+                'duration_seconds' => 900,
                 'sort_order' => 1,
             ]
         );
@@ -229,7 +232,10 @@ class DemoDataSeeder extends Seeder
             [
                 'description' => 'Membahas instalasi Flutter SDK, arsitektur engine, dan struktur direktori project.',
                 'type' => 'video',
-                'duration_label' => '20 menit • Video HD',
+                'file_url' => 'https://www.youtube.com/watch?v=1ukSR1GRtMU',
+                'thumbnail' => 'https://img.youtube.com/vi/1ukSR1GRtMU/hqdefault.jpg',
+                'duration_label' => '20 menit • YouTube HD',
+                'duration_seconds' => 1200,
                 'sort_order' => 1,
             ]
         );
