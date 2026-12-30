@@ -1,0 +1,37 @@
+# IDE & OS
+.idea/
+.vscode/
+.DS_Store
+Thumbs.db
+*.log
+
+# Environment & Secrets (NEVER commit credentials)
+**/.env
+**/.env.*
+!**/.env.example
+**/storage/app/firebase/*.json
+!**/storage/app/firebase/.gitkeep
+**/google-services.json
+*.zip
+*.sqlite
+*.key
+*.pem
+*.p12
+*.jks
+*.keystore
+
+# Laravel dependencies & caches
+backend_laravel/vendor/
+backend_laravel/node_modules/
+backend_laravel/public/storage
+backend_laravel/storage/framework/cache/
+backend_laravel/storage/framework/sessions/
+backend_laravel/storage/framework/views/
+
+# Flutter build & generated caches
+pengajar_app/build/
+pengajar_app/.dart_tool/
+pengajar_app/.flutter-plugins-dependencies
+pengajar_app/android/app/debug/
+pengajar_app/android/app/profile/
+pengajar_app/android/app/release/
