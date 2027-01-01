@@ -124,6 +124,9 @@ class MidtransService
                         ],
                         'item_details' => $itemDetails,
                         'enabled_payments' => $enabledPayments,
+                        'callbacks' => [
+                            'finish' => url('/api/v1/payments/midtrans/finish'),
+                        ],
                     ];
 
                     $response = Http::withBasicAuth($serverKey, '')
@@ -171,7 +174,7 @@ class MidtransService
                     'snap_token' => $snapToken,
                     'payment_url' => $redirectUrl,
                     'gateway' => 'midtrans',
-                    'payment_method' => 'midtrans_snap',
+                    'payment_method' => $payment->payment_method ?: 'midtrans_snap',
                     'amount' => $lockedOrder->total_amount,
                     'status' => 'pending',
                     'gateway_status' => 'pending',
@@ -228,6 +231,61 @@ class MidtransService
                 'message' => 'Pesanan tidak ditemukan.',
             ], 404));
         }
+
+        return $this->applyGatewayStatus($order, $payload);
+    }
+
+    /**
+     * Poll Midtrans Status API for pending real-Snap orders (works on localhost even without webhook tunneling).
+     */
+    public function syncTransactionStatus(Order $order): Order
+    {
+        if (strtoupper((string) $order->status) !== 'PENDING') {
+            return $order;
+        }
+
+        $serverKey = trim((string) config('services.midtrans.server_key', ''));
+        if ($serverKey === '') {
+            return $order;
+        }
+
+        $latestPayment = $order->payments()->latest('id')->first();
+        $snapToken = (string) ($latestPayment?->snap_token ?? '');
+        if ($snapToken === '' || str_starts_with($snapToken, 'SNAP-MOCK-')) {
+            return $order;
+        }
+
+        $isProduction = (bool) config('services.midtrans.is_production', false);
+        $statusBaseUrl = $isProduction
+            ? 'https://api.midtrans.com/v2'
+            : 'https://api.sandbox.midtrans.com/v2';
+
+        try {
+            $response = Http::withBasicAuth($serverKey, '')
+                ->acceptJson()
+                ->timeout(10)
+                ->get("{$statusBaseUrl}/{$order->order_code}/status");
+
+            if ($response->successful()) {
+                $payload = $response->json();
+                if (is_array($payload)) {
+                    return $this->applyGatewayStatus($order, $payload);
+                }
+            }
+        } catch (\Throwable $e) {
+            Log::warning('Midtrans status check failed.', [
+                'order_code' => $order->order_code,
+                'error' => $e->getMessage(),
+            ]);
+        }
+
+        return $order;
+    }
+
+    private function applyGatewayStatus(Order $order, array $payload): Order
+    {
+        $transactionStatus = strtolower((string) ($payload['transaction_status'] ?? ''));
+        $fraudStatus = strtolower((string) ($payload['fraud_status'] ?? 'accept'));
 
         if ($transactionStatus === 'settlement' || ($transactionStatus === 'capture' && $fraudStatus === 'accept')) {
             return $this->fulfillmentService->fulfillPaidOrder($order, $payload);

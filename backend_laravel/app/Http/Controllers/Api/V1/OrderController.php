@@ -7,6 +7,7 @@ use App\Http\Controllers\Controller;
 use App\Http\Requests\Api\V1\StoreOrderRequest;
 use App\Http\Resources\Api\V1\OrderResource;
 use App\Models\Order;
+use App\Services\MidtransService;
 use App\Services\OrderService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
@@ -42,7 +43,7 @@ class OrderController extends Controller
         );
     }
 
-    public function show(Request $request, int $id): JsonResponse
+    public function show(Request $request, int $id, MidtransService $midtransService): JsonResponse
     {
         $order = Order::with(['items.course.category', 'items.course.instructor', 'payments', 'shipment'])->find($id);
 
@@ -53,6 +54,8 @@ class OrderController extends Controller
         if ($order->user_id !== $request->user()->id) {
             return $this->errorResponse('Anda tidak memiliki izin untuk melihat pesanan ini.', 403);
         }
+
+        $order = $midtransService->syncTransactionStatus($order);
 
         return $this->successResponse(
             data: new OrderResource($order),

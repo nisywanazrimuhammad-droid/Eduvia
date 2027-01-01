@@ -228,4 +228,63 @@ class YouTubeAndMidtransIntegrationTest extends TestCase
             'password' => 'newpass123',
         ])->assertOk();
     }
+
+    public function test_v1_order_show_syncs_settlement_from_midtrans_status_api(): void
+    {
+        $instructor = $this->createUserWithRole('instructor', 'sync-pengajar@eduvia.test');
+        $student = $this->createUserWithRole('student', 'sync-pelajar@eduvia.test');
+
+        $course = Course::query()->create([
+            'instructor_id' => $instructor->id,
+            'title' => 'Kursus Real Snap Status',
+            'price' => 199000,
+            'status' => 'active',
+            'is_available' => true,
+        ]);
+
+        config([
+            'services.midtrans.server_key' => 'SB-Mid-server-SYNCKEY',
+            'services.midtrans.is_production' => false,
+        ]);
+
+        $orderRes = $this->actingAs($student, 'sanctum')
+            ->postJson('/api/v1/orders', [
+                'course_ids' => [$course->id],
+                'payment_method' => 'qris',
+            ])
+            ->assertStatus(201);
+
+        $orderId = $orderRes->json('data.id');
+        $orderCode = $orderRes->json('data.order_code');
+
+        Http::fake([
+            'https://app.sandbox.midtrans.com/snap/v1/transactions' => Http::response([
+                'token' => 'real-snap-token-999',
+                'redirect_url' => 'https://app.sandbox.midtrans.com/snap/v2/vtweb/real-snap-token-999',
+            ], 201),
+            "https://api.sandbox.midtrans.com/v2/{$orderCode}/status" => Http::response([
+                'transaction_status' => 'settlement',
+                'fraud_status' => 'accept',
+                'status_code' => '200',
+                'order_id' => $orderCode,
+                'gross_amount' => '199000.00',
+            ], 200),
+        ]);
+
+        $this->actingAs($student, 'sanctum')
+            ->postJson('/api/v1/payments/midtrans/create', ['order_id' => $orderId])
+            ->assertOk()
+            ->assertJsonPath('data.is_sandbox_mock', false);
+
+        // Saat localhost memanggil GET /api/v1/orders/{id}, status otomatis disinkronkan via Midtrans v2 status API
+        $this->actingAs($student, 'sanctum')
+            ->getJson("/api/v1/orders/{$orderId}")
+            ->assertOk()
+            ->assertJsonPath('data.status', 'PAID');
+
+        $this->actingAs($instructor, 'sanctum')
+            ->getJson('/api/wallet')
+            ->assertOk()
+            ->assertJsonPath('data.wallet.balance', 199000);
+    }
 }

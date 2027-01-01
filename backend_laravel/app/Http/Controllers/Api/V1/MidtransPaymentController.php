@@ -11,6 +11,7 @@ use App\Models\Order;
 use App\Services\MidtransService;
 use Illuminate\Http\JsonResponse;
 use Illuminate\Http\Request;
+use Illuminate\Http\Response;
 
 class MidtransPaymentController extends Controller
 {
@@ -54,6 +55,23 @@ class MidtransPaymentController extends Controller
         return $this->successResponse(
             data: new OrderResource($order),
             message: 'Callback pembayaran berhasil diproses.'
+        );
+    }
+
+    public function finish(Request $request): Response
+    {
+        $orderCode = e((string) $request->query('order_id', ''));
+        $status = e((string) $request->query('transaction_status', 'pending'));
+
+        return response(
+            "<!DOCTYPE html><html><head><meta name='viewport' content='width=device-width,initial-scale=1'><title>EduVia Midtrans</title></head>"
+            . "<body style='font-family:sans-serif;text-align:center;padding:36px 20px;'>"
+            . "<h3>Pembayaran Diproses</h3>"
+            . "<p>Order: <strong>{$orderCode}</strong> ({$status})</p>"
+            . "<p>Silakan tekan tombol <strong>Cek Status Bayar</strong> di bawah jika belum kembali otomatis.</p>"
+            . "</body></html>",
+            200,
+            ['Content-Type' => 'text/html; charset=UTF-8']
         );
     }
 }

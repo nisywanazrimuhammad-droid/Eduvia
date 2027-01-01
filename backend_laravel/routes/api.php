@@ -237,6 +237,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
     Route::post('/auth/login', [V1AuthController::class, 'login']);
     Route::post('/auth/firebase-sync', [V1AuthController::class, 'firebaseSync']);
     Route::post('/payments/midtrans/callback', [V1MidtransPaymentController::class, 'callback']);
+    Route::get('/payments/midtrans/finish', [V1MidtransPaymentController::class, 'finish']);
 
     // Protected API endpoints (Laravel Sanctum + active user check)
     Route::middleware(['auth:sanctum', 'active'])->group(function () {
