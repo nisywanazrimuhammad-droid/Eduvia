@@ -79,7 +79,8 @@ class YouTubeUrlHelper {
 </head>
 <body>
   <iframe
-    src="https://www.youtube-nocookie.com/embed/$safeId?playsinline=1&rel=0&modestbranding=1"
+    src="https://www.youtube.com/embed/$safeId?playsinline=1&rel=0&modestbranding=1"
+    referrerpolicy="strict-origin-when-cross-origin"
     allow="accelerometer; autoplay; clipboard-write; encrypted-media; gyroscope; picture-in-picture; web-share"
     allowfullscreen>
   </iframe>

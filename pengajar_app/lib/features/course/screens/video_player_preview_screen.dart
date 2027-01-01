@@ -47,7 +47,7 @@ class _VideoPlayerPreviewScreenState extends State<VideoPlayerPreviewScreen> {
         ..setJavaScriptMode(JavaScriptMode.unrestricted)
         ..loadHtmlString(
           YouTubeUrlHelper.buildEmbeddedPlayerHtml(videoId),
-          baseUrl: 'https://www.youtube-nocookie.com',
+          baseUrl: 'https://www.youtube.com',
         );
     }
   }

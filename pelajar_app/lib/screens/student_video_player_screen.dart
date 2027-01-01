@@ -55,7 +55,7 @@ class _StudentVideoPlayerScreenState extends State<StudentVideoPlayerScreen> {
 
     _webViewController!.loadHtmlString(
       YouTubeUrlHelper.buildEmbeddedPlayerHtml(videoId),
-      baseUrl: 'https://www.youtube-nocookie.com',
+      baseUrl: 'https://www.youtube.com',
     );
   }
 

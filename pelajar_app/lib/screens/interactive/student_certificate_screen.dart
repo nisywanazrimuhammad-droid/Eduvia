@@ -100,10 +100,11 @@ class _StudentCertificateScreenState extends State<StudentCertificateScreen> {
                     ),
                   ),
                 )
-              : Padding(
-                  padding: const EdgeInsets.all(20),
-                  child: Column(
-                    mainAxisAlignment: MainAxisAlignment.center,
+              : Center(
+                  child: SingleChildScrollView(
+                    padding: const EdgeInsets.all(20),
+                    child: Column(
+                      mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Container(
                         width: double.infinity,
@@ -247,6 +248,7 @@ class _StudentCertificateScreenState extends State<StudentCertificateScreen> {
                     ],
                   ),
                 ),
+              ),
     );
   }
 }

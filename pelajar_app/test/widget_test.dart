@@ -1262,6 +1262,8 @@ void main() {
     );
 
     expect(find.text('Pembayaran Berhasil!'), findsOneWidget);
+    expect(tester.getCenter(find.text('Pembayaran Berhasil!')).dx, closeTo(200.0, 2.0));
+    expect(tester.getCenter(find.text('Lihat kursus saya')).dx, closeTo(200.0, 2.0));
     expect(
       find.text(
         'Kamu sudah berhasil membeli\nkursus,nikmati dan\nSelamat belajar!',
