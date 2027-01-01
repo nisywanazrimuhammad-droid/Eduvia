@@ -796,9 +796,19 @@ class Course {
       if (category == null || category == 'Semua') {
         list = List.of(source);
       } else {
-        list = source
-            .where((c) => c.category.toLowerCase() == category.toLowerCase())
-            .toList();
+        final target = category.toLowerCase();
+        list = source.where((c) {
+          final cat = c.category.toLowerCase();
+          if (cat == target) return true;
+          if (target == 'programming' &&
+              const {'web', 'mobile', 'python'}.contains(cat)) {
+            return true;
+          }
+          if (target == 'design' && cat.contains('ui/ux')) {
+            return true;
+          }
+          return false;
+        }).toList();
       }
     } else {
       if (category == null || category == 'Semua') {

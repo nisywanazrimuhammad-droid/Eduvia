@@ -181,4 +181,51 @@ class YouTubeAndMidtransIntegrationTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.wallet.balance', 250000);
     }
+
+    public function test_v1_student_direct_email_register_login_and_change_password(): void
+    {
+        $reg = $this->postJson('/api/v1/auth/register', [
+            'name' => 'Siswa Baru',
+            'email' => 'siswa.baru@eduvia.test',
+            'password' => 'secret123',
+            'nim' => '24010099',
+            'fakultas' => 'Ilmu Komputer',
+            'jurusan' => 'Teknik Informatika',
+        ]);
+
+        $reg->assertStatus(201)
+            ->assertJsonPath('data.user.email', 'siswa.baru@eduvia.test')
+            ->assertJsonPath('data.profile_complete', true);
+
+        // Login gagal jika password salah
+        $this->postJson('/api/v1/auth/login', [
+            'email' => 'siswa.baru@eduvia.test',
+            'password' => 'wrongpass',
+        ])->assertStatus(401);
+
+        // Login sukses dengan password benar
+        $login = $this->postJson('/api/v1/auth/login', [
+            'email' => 'siswa.baru@eduvia.test',
+            'password' => 'secret123',
+        ]);
+
+        $login->assertOk()
+            ->assertJsonPath('data.user.name', 'Siswa Baru');
+
+        $token = $login->json('data.token');
+
+        // Ubah kata sandi
+        $this->withToken($token)
+            ->postJson('/api/v1/auth/change-password', [
+                'current_password' => 'secret123',
+                'new_password' => 'newpass123',
+            ])
+            ->assertOk();
+
+        // Login dengan password baru berhasil
+        $this->postJson('/api/v1/auth/login', [
+            'email' => 'siswa.baru@eduvia.test',
+            'password' => 'newpass123',
+        ])->assertOk();
+    }
 }

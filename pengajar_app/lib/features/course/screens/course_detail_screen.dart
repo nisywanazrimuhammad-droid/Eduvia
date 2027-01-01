@@ -146,11 +146,11 @@ class _CourseDetailScreenState extends State<CourseDetailScreen> {
                     child: const Icon(Icons.videocam_rounded, color: Color(0xFF2563EB)),
                   ),
                   title: const Text(
-                    'Tambah Video Materi (MP4)',
+                    'Tambah Video Materi (YouTube)',
                     style: TextStyle(fontWeight: FontWeight.bold, fontSize: 14),
                   ),
                   subtitle: const Text(
-                    'Unggah video rekaman pelajaran atau tutorial',
+                    'Tempel tautan YouTube & cek preview video pembelajaran',
                     style: TextStyle(fontSize: 12, color: Color(0xFF6E7191)),
                   ),
                   onTap: () async {

@@ -232,7 +232,9 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
     Route::get('/courses', [V1CourseController::class, 'index']);
     Route::get('/courses/{id}', [V1CourseController::class, 'show'])->whereNumber('id');
 
-    // Firebase sync & Midtrans webhook
+    // Auth & Firebase sync + Midtrans webhook
+    Route::post('/auth/register', [V1AuthController::class, 'register']);
+    Route::post('/auth/login', [V1AuthController::class, 'login']);
     Route::post('/auth/firebase-sync', [V1AuthController::class, 'firebaseSync']);
     Route::post('/payments/midtrans/callback', [V1MidtransPaymentController::class, 'callback']);
 
@@ -241,6 +243,7 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         // Auth & Profile
         Route::get('/auth/me', [V1AuthController::class, 'me']);
         Route::put('/profile', [V1AuthController::class, 'updateProfile']);
+        Route::post('/auth/change-password', [V1AuthController::class, 'changePassword']);
         Route::post('/auth/logout', [V1AuthController::class, 'logout']);
 
         // Learning materials (enforces enrollment for paid lessons)

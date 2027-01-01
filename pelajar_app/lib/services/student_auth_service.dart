@@ -44,7 +44,7 @@ class StudentAuthService {
     _googleInitialized = true;
   }
 
-  /// Mendaftarkan pelajar baru lewat Firebase Auth dan menyinkronkan profil ke `/v1/auth/firebase-sync`.
+  /// Mendaftarkan pelajar baru (Firebase Auth jika aktif, atau langsung via REST API Laravel).
   Future<StudentAuthResult> registerWithEmail({
     required String name,
     required String nim,
@@ -53,7 +53,25 @@ class StudentAuthService {
     required String email,
     required String password,
   }) async {
-    _ensureFirebaseReady();
+    if (!isFirebaseAvailable) {
+      final fcmToken = await FcmService.instance.getToken();
+      final response = await ApiClient.instance.post(
+        '/v1/auth/register',
+        authenticated: false,
+        body: {
+          'name': name.trim(),
+          'email': email.trim(),
+          'password': password,
+          if (nim.trim().isNotEmpty) 'nim': nim.trim(),
+          if (fakultas.trim().isNotEmpty) 'fakultas': fakultas.trim(),
+          if (jurusan.trim().isNotEmpty) 'jurusan': jurusan.trim(),
+          if (fcmToken != null && fcmToken.isNotEmpty) 'fcm_token': fcmToken,
+          'platform': _resolvePlatform(),
+          'device_name': 'flutter_${defaultTargetPlatform.name}',
+        },
+      );
+      return _persistAuthResponse(response);
+    }
 
     try {
       final credential = await _auth.createUserWithEmailAndPassword(
@@ -93,12 +111,26 @@ class StudentAuthService {
     }
   }
 
-  /// Masuk dengan Email & Password lewat Firebase Auth lalu sinkronisasi ke `/v1/auth/firebase-sync`.
+  /// Masuk dengan Email & Password (Firebase Auth atau fallback langsung REST API Laravel).
   Future<StudentAuthResult> loginWithEmail({
     required String email,
     required String password,
   }) async {
-    _ensureFirebaseReady();
+    if (!isFirebaseAvailable) {
+      final fcmToken = await FcmService.instance.getToken();
+      final response = await ApiClient.instance.post(
+        '/v1/auth/login',
+        authenticated: false,
+        body: {
+          'email': email.trim(),
+          'password': password,
+          if (fcmToken != null && fcmToken.isNotEmpty) 'fcm_token': fcmToken,
+          'platform': _resolvePlatform(),
+          'device_name': 'flutter_${defaultTargetPlatform.name}',
+        },
+      );
+      return _persistAuthResponse(response);
+    }
 
     try {
       final credential = await _auth.signInWithEmailAndPassword(
@@ -265,17 +297,43 @@ class StudentAuthService {
     );
   }
 
-  /// Memulihkan sesi Sanctum atau sinkron ulang memakai pengguna Firebase aktif.
+  Future<StudentAuthResult> _persistAuthResponse(
+    Map<String, dynamic> response,
+  ) async {
+    final data = response['data'] as Map<String, dynamic>? ?? {};
+    final token = (data['token'] as String?) ?? '';
+    final user = data['user'] as Map<String, dynamic>? ?? {};
+    final profileComplete = (data['profile_complete'] as bool?) ??
+        (user['profile_complete'] as bool?) ??
+        false;
+
+    if (token.isEmpty) {
+      throw const ApiException(
+        statusCode: 500,
+        message: 'Server tidak mengembalikan token sesi pelajar.',
+      );
+    }
+
+    await TokenStorageService.instance.saveSession(
+      token: token,
+      role: (user['role'] as String?) ?? 'student',
+      userId: user['id'] as int?,
+      name: user['name'] as String?,
+      email: user['email'] as String?,
+    );
+
+    UserSession.instance.syncFromApiUser(user);
+    unawaited(FcmService.instance.syncTokenToBackend());
+
+    return StudentAuthResult(
+      token: token,
+      profileComplete: profileComplete,
+      user: user,
+    );
+  }
+
+  /// Memulihkan sesi Sanctum tersimpan atau sinkron ulang memakai pengguna Firebase aktif.
   Future<bool> restoreSession() async {
-    if (!isFirebaseAvailable) {
-      return false;
-    }
-
-    final fbUser = _auth.currentUser;
-    if (fbUser == null) {
-      return false;
-    }
-
     final savedToken = await TokenStorageService.instance.getToken();
     if (savedToken != null && savedToken.isNotEmpty) {
       try {
@@ -287,8 +345,17 @@ class StudentAuthService {
           return true;
         }
       } catch (_) {
-        // Token lama tidak valid/kadaluarsa, sinkronkan ulang via firebase-sync.
+        // Token lama tidak valid/kadaluarsa, lanjutkan cek Firebase jika tersedia.
       }
+    }
+
+    if (!isFirebaseAvailable) {
+      return false;
+    }
+
+    final fbUser = _auth.currentUser;
+    if (fbUser == null) {
+      return false;
     }
 
     final email = fbUser.email;
@@ -362,7 +429,17 @@ class StudentAuthService {
     required String currentPassword,
     required String newPassword,
   }) async {
-    _ensureFirebaseReady();
+    if (!isFirebaseAvailable) {
+      await ApiClient.instance.post(
+        '/v1/auth/change-password',
+        body: {
+          'current_password': currentPassword,
+          'new_password': newPassword,
+        },
+      );
+      UserSession.instance.updatePassword(newPassword);
+      return;
+    }
 
     final fbUser = _auth.currentUser;
     if (fbUser == null || fbUser.email == null) {
@@ -432,7 +509,7 @@ class StudentAuthService {
       throw const ApiException(
         statusCode: 500,
         message:
-            'Konfigurasi Firebase (google-services.json) belum aktif pada aplikasi pelajar.',
+            'Login Google membutuhkan google-services.json untuk com.eduvia.pelajar. Gunakan pendaftaran atau login Email & Kata Sandi.',
       );
     }
   }

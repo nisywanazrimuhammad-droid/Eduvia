@@ -340,6 +340,16 @@ class _AddVideoMaterialScreenState extends State<AddVideoMaterialScreen> {
                           setState(() {
                             _hasUploadedVideo = !_hasUploadedVideo;
                           });
+                          ScaffoldMessenger.of(context)
+                            ..clearSnackBars()
+                            ..showSnackBar(
+                              const SnackBar(
+                                content: Text(
+                                  'Tempelkan tautan video YouTube pada kolom di bawah untuk menyimpan materi.',
+                                ),
+                                duration: Duration(seconds: 2),
+                              ),
+                            );
                         },
                         child: CustomPaint(
                           painter: const DashedBorderPainter(

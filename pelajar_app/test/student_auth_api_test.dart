@@ -1,6 +1,7 @@
 import 'dart:convert';
 
 import 'package:flutter_app/core/config/app_config.dart';
+import 'package:flutter_app/models/course_model.dart';
 import 'package:flutter_app/services/api_client.dart';
 import 'package:flutter_app/services/fcm_service.dart';
 import 'package:flutter_app/services/student_auth_service.dart';
@@ -177,5 +178,84 @@ void main() {
       FcmService.decodePayload('{"category":"payment","order_id":5}'),
       {'category': 'payment', 'order_id': 5},
     );
+  });
+
+  test('StudentAuthService falls back cleanly to Laravel email/password API when Firebase is unavailable', () async {
+    ApiClient.instance.setHttpClientForTest(
+      MockClient((http.Request request) async {
+        if (request.url.path == '/api/v1/auth/register' ||
+            request.url.path == '/api/v1/auth/login') {
+          return http.Response(
+            jsonEncode({
+              'success': true,
+              'message': 'OK',
+              'data': {
+                'token': 'sanctum-direct-token',
+                'profile_complete': true,
+                'user': {
+                  'id': 88,
+                  'name': 'Nazri',
+                  'nim': '24010011',
+                  'fakultas': 'Teknik',
+                  'jurusan': 'Informatika',
+                  'email': 'nazri@eduvia.test',
+                  'role': 'student',
+                  'notification_enabled': true,
+                  'is_active': true,
+                  'profile_complete': true,
+                },
+              },
+            }),
+            200,
+          );
+        }
+        return http.Response(
+          jsonEncode({
+            'success': true,
+            'data': {
+              'id': 88,
+              'name': 'Nazri',
+              'email': 'nazri@eduvia.test',
+              'role': 'student',
+              'notification_enabled': true,
+            },
+          }),
+          200,
+        );
+      }),
+    );
+
+    final reg = await StudentAuthService.instance.registerWithEmail(
+      name: 'Nazri',
+      nim: '24010011',
+      fakultas: 'Teknik',
+      jurusan: 'Informatika',
+      email: 'nazri@eduvia.test',
+      password: 'password123',
+    );
+    expect(reg.token, 'sanctum-direct-token');
+    expect(UserSession.instance.isAuthenticated, isTrue);
+
+    final restored = await StudentAuthService.instance.restoreSession();
+    expect(restored, isTrue);
+
+    await StudentAuthService.instance.changePassword(
+      currentPassword: 'password123',
+      newPassword: 'password456',
+    );
+
+    // Verifikasi alias kategori Programming mencocokkan kursus Web/Mobile/Python dari pengajar
+    final webCourse = const Course(
+      id: '101',
+      title: 'Belajar Laravel',
+      instructor: 'Pak Budi',
+      rating: 4.9,
+      reviewCount: 10,
+      price: 150000,
+      category: 'Web',
+      isAvailable: true,
+    );
+    final filtered = Course.filter(category: 'Programming', source: [webCourse]);
+    expect(filtered.length, 1);
   });
 }
