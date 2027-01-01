@@ -16,6 +16,7 @@ class MidtransCreateRequest extends FormRequest
     {
         return [
             'order_id' => ['required', 'integer', Rule::exists('orders', 'id')],
+            'payment_method' => ['nullable', 'string', 'in:bca,bsi,cod,qris,mandiri,ewallet,gopay'],
             'send_physical_module' => ['nullable', 'boolean'],
             'shipment' => ['required_if:send_physical_module,true', 'nullable', 'array'],
             'shipment.recipient_name' => ['required_with:shipment', 'string', 'max:150'],

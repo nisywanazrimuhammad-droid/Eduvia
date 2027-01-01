@@ -431,6 +431,7 @@ class _CheckoutScreenState extends State<CheckoutScreen> {
 
       final snap = await StudentApiService.instance.createMidtransTransaction(
         orderId: orderId,
+        paymentMethod: selectedMethod.id,
         sendPhysicalModule: _sendPhysicalModule,
         shipment: shipmentPayload,
       );

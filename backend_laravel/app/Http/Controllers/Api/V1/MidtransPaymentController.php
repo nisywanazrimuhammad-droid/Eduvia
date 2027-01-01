@@ -25,7 +25,12 @@ class MidtransPaymentController extends Controller
             ? $validated['shipment']
             : null;
 
-        $result = $midtransService->createSnapTransaction($request->user(), $order, $shipmentData);
+        $result = $midtransService->createSnapTransaction(
+            $request->user(),
+            $order,
+            $shipmentData,
+            $validated['payment_method'] ?? null
+        );
 
         return $this->successResponse(
             data: [

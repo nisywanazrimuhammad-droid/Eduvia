@@ -18,9 +18,13 @@ class MidtransService
         private readonly PaymentFulfillmentService $fulfillmentService
     ) {}
 
-    public function createSnapTransaction(User $user, Order $order, ?array $shipmentData = null): array
-    {
-        return DB::transaction(function () use ($user, $order, $shipmentData) {
+    public function createSnapTransaction(
+        User $user,
+        Order $order,
+        ?array $shipmentData = null,
+        ?string $paymentMethod = null
+    ): array {
+        return DB::transaction(function () use ($user, $order, $shipmentData, $paymentMethod) {
             $lockedOrder = Order::with(['items', 'payments', 'shipment'])
                 ->lockForUpdate()
                 ->findOrFail($order->id);
@@ -75,6 +79,9 @@ class MidtransService
             $redirectUrl = null;
             $isSandboxMock = true;
 
+            $existingPayment = $lockedOrder->payments()->latest('id')->first();
+            $selectedMethod = strtolower((string) ($paymentMethod ?: $existingPayment?->payment_method ?: ''));
+
             if ($serverKey !== '') {
                 $itemDetails = $lockedOrder->items->map(fn ($item) => [
                     'id' => 'COURSE-' . $item->course_id,
@@ -92,8 +99,15 @@ class MidtransService
                     ];
                 }
 
+                // Regenerate order_code if this pending order already had a prior Snap attempt
+                // so Midtrans never rejects with "order_id has already been taken" on retry.
+                if ($existingPayment && ! empty($existingPayment->snap_token)) {
+                    $lockedOrder->update([
+                        'order_code' => 'EDV-' . now()->format('Ymd') . '-' . strtoupper(Str::random(6)),
+                    ]);
+                }
+
                 try {
-                    $selectedMethod = strtolower((string) ($lockedOrder->payments()->latest('id')->value('payment_method') ?? ''));
                     $enabledPayments = match ($selectedMethod) {
                         'qris' => ['other_qris', 'gopay'],
                         'ewallet', 'gopay' => ['gopay', 'shopeepay'],
@@ -113,33 +127,52 @@ class MidtransService
                         ],
                     };
 
-                    $snapPayload = [
-                        'transaction_details' => [
-                            'order_id' => $lockedOrder->order_code,
-                            'gross_amount' => $grossAmount,
-                        ],
-                        'customer_details' => [
-                            'first_name' => $user->name,
-                            'email' => $user->email,
-                        ],
-                        'item_details' => $itemDetails,
-                        'enabled_payments' => $enabledPayments,
-                        'callbacks' => [
-                            'finish' => url('/api/v1/payments/midtrans/finish'),
-                        ],
-                    ];
+                    $buildSnapPayload = static function (string $orderCode, bool $includeChannelFilter) use (
+                        $grossAmount,
+                        $user,
+                        $itemDetails,
+                        $enabledPayments
+                    ): array {
+                        $payload = [
+                            'transaction_details' => [
+                                'order_id' => $orderCode,
+                                'gross_amount' => $grossAmount,
+                            ],
+                            'customer_details' => [
+                                'first_name' => $user->name,
+                                'email' => $user->email,
+                            ],
+                            'item_details' => $itemDetails,
+                            'callbacks' => [
+                                'finish' => url('/api/v1/payments/midtrans/finish'),
+                            ],
+                        ];
+                        if ($includeChannelFilter) {
+                            $payload['enabled_payments'] = $enabledPayments;
+                        }
+                        return $payload;
+                    };
 
                     $response = Http::withBasicAuth($serverKey, '')
                         ->acceptJson()
                         ->timeout(15)
-                        ->post($snapUrl, $snapPayload);
+                        ->post($snapUrl, $buildSnapPayload($lockedOrder->order_code, true));
 
-                    if ($response->status() === 400) {
-                        unset($snapPayload['enabled_payments']);
+                    if ($response->status() === 400 && str_contains($response->body(), 'already been taken')) {
+                        $lockedOrder->update([
+                            'order_code' => 'EDV-' . now()->format('Ymd') . '-' . strtoupper(Str::random(6)),
+                        ]);
                         $response = Http::withBasicAuth($serverKey, '')
                             ->acceptJson()
                             ->timeout(15)
-                            ->post($snapUrl, $snapPayload);
+                            ->post($snapUrl, $buildSnapPayload($lockedOrder->order_code, true));
+                    }
+
+                    if ($response->status() === 400) {
+                        $response = Http::withBasicAuth($serverKey, '')
+                            ->acceptJson()
+                            ->timeout(15)
+                            ->post($snapUrl, $buildSnapPayload($lockedOrder->order_code, false));
                     }
 
                     if ($response->successful()) {
@@ -151,11 +184,21 @@ class MidtransService
                             'status' => $response->status(),
                             'body' => $response->body(),
                         ]);
+                        throw new HttpResponseException(response()->json([
+                            'success' => false,
+                            'message' => 'Gagal membuat transaksi Midtrans Snap. Periksa kunci Sandbox atau coba ulangi.',
+                        ], 502));
                     }
+                } catch (HttpResponseException $e) {
+                    throw $e;
                 } catch (\Throwable $e) {
-                    Log::warning('Midtrans Snap connection failed, using sandbox fallback.', [
+                    Log::warning('Midtrans Snap connection failed.', [
                         'error' => $e->getMessage(),
                     ]);
+                    throw new HttpResponseException(response()->json([
+                        'success' => false,
+                        'message' => 'Tidak dapat menghubungi server Midtrans Sandbox saat ini.',
+                    ], 502));
                 }
             }
 
@@ -165,7 +208,7 @@ class MidtransService
                 $isSandboxMock = true;
             }
 
-            $payment = $lockedOrder->payments()->latest('id')->first();
+            $payment = $existingPayment;
             $paymentReference = $payment?->payment_reference ?? ('PAY-' . now()->format('Ymd') . '-' . strtoupper(Str::random(8)));
 
             if ($payment) {
@@ -174,7 +217,7 @@ class MidtransService
                     'snap_token' => $snapToken,
                     'payment_url' => $redirectUrl,
                     'gateway' => 'midtrans',
-                    'payment_method' => $payment->payment_method ?: 'midtrans_snap',
+                    'payment_method' => $selectedMethod !== '' ? $selectedMethod : 'midtrans_snap',
                     'amount' => $lockedOrder->total_amount,
                     'status' => 'pending',
                     'gateway_status' => 'pending',
@@ -187,7 +230,7 @@ class MidtransService
                     'snap_token' => $snapToken,
                     'payment_url' => $redirectUrl,
                     'gateway' => 'midtrans',
-                    'payment_method' => 'midtrans_snap',
+                    'payment_method' => $selectedMethod !== '' ? $selectedMethod : 'midtrans_snap',
                     'amount' => $lockedOrder->total_amount,
                     'status' => 'pending',
                     'gateway_status' => 'pending',

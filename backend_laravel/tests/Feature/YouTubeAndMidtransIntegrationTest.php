@@ -287,4 +287,52 @@ class YouTubeAndMidtransIntegrationTest extends TestCase
             ->assertOk()
             ->assertJsonPath('data.wallet.balance', 199000);
     }
+
+    public function test_retrying_midtrans_snap_rotates_order_code_on_duplicate_order_id(): void
+    {
+        $instructor = $this->createUserWithRole('instructor', 'retry-pengajar@eduvia.test');
+        $student = $this->createUserWithRole('student', 'retry-pelajar@eduvia.test');
+
+        $course = Course::query()->create([
+            'instructor_id' => $instructor->id,
+            'title' => 'Kursus Retry Midtrans',
+            'price' => 150000,
+            'status' => 'active',
+            'is_available' => true,
+        ]);
+
+        config([
+            'services.midtrans.server_key' => 'SB-Mid-server-RETRYKEY',
+            'services.midtrans.is_production' => false,
+        ]);
+
+        $orderRes = $this->actingAs($student, 'sanctum')
+            ->postJson('/api/v1/orders', [
+                'course_ids' => [$course->id],
+                'payment_method' => 'bca',
+            ])
+            ->assertStatus(201);
+
+        $orderId = $orderRes->json('data.id');
+        $originalCode = $orderRes->json('data.order_code');
+
+        Http::fakeSequence()
+            ->push(['error_messages' => ['transaction_details.order_id has already been taken']], 400)
+            ->push([
+                'token' => 'rotated-snap-token-777',
+                'redirect_url' => 'https://app.sandbox.midtrans.com/snap/v2/vtweb/rotated-snap-token-777',
+            ], 201);
+
+        $snapRes = $this->actingAs($student, 'sanctum')
+            ->postJson('/api/v1/payments/midtrans/create', [
+                'order_id' => $orderId,
+                'payment_method' => 'qris',
+            ]);
+
+        $snapRes->assertOk()
+            ->assertJsonPath('data.is_sandbox_mock', false)
+            ->assertJsonPath('data.snap_token', 'rotated-snap-token-777');
+
+        $this->assertNotSame($originalCode, $snapRes->json('data.order.order_code'));
+    }
 }

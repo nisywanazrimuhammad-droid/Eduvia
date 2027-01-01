@@ -216,6 +216,7 @@ class StudentApiService {
 
   Future<MidtransSnapResult> createMidtransTransaction({
     required int orderId,
+    String? paymentMethod,
     bool sendPhysicalModule = false,
     Map<String, dynamic>? shipment,
   }) async {
@@ -223,6 +224,7 @@ class StudentApiService {
       '/v1/payments/midtrans/create',
       body: {
         'order_id': orderId,
+        'payment_method': ?paymentMethod,
         'send_physical_module': sendPhysicalModule,
         if (sendPhysicalModule && shipment != null) 'shipment': shipment,
       },
