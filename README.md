@@ -1,28 +1,29 @@
-# EduVia — Platform Mitra Pengajar (Full-Stack Flutter & Laravel 13)
+# EduVia — Platform Ekosistem Pendidikan Terpadu (Pengajar, Pelajar & Laravel 13)
 
-Aplikasi mobile **EduVia - Mitra Pengajar** berbasis Flutter yang terintegrasi penuh dengan backend **Laravel 13**, database **MariaDB/MySQL**, **Firebase Authentication** (Email/Password & Google Sign-In), **Firebase Cloud Messaging (FCM)**, serta **Admin Dashboard web berbasis AdminLTE v4 (Bootstrap 5)**.
+Ekosistem aplikasi edukasi **EduVia** berbasis Flutter (`pengajar_app` dan `pelajar_app`) yang terintegrasi penuh pada satu backend terpadu **Laravel 13**, database **MariaDB/MySQL**, **Firebase Authentication & Cloud Messaging (FCM)**, **Jitsi Meet** (Kelas Live), **YouTube API** (Video Pembelajaran), **Midtrans Sandbox** (`QRIS`, `Virtual Account`, `E-Wallet`), **RajaOngkir** (Ongkos Kirim Modul Fisik), serta **Admin Dashboard AdminLTE v4 (Bootstrap 5)**.
 
 ---
 
 ## 1. Arsitektur Singkat Sistem
 
 ```text
-+-------------------------------+          HTTPS / REST JSON (Sanctum Bearer Token)
-|   Flutter App (pengajar_app)  |  <------------------------------------------------+
-|  - Firebase Auth & Google     |                                                   |
-|  - FCM (Foreground/Background)|                                                   v
-|  - 8 API Service Modules      |                                     +-----------------------------+
-+---------------+---------------+                                     |  Backend Laravel 13         |
-                |                                                     |  (backend_laravel)          |
-                | Verify ID Token & Push FCM (Firebase Admin SDK)     |  - 79 REST API (/api/*)     |
-                +-------------------------------------------------->  |  - AdminLTE 4 (/admin/*)    |
-                                                                      +-------------+---------------+
-                                                                                    |
-                                                                                    v
-                                                                      +-----------------------------+
-                                                                      | MariaDB (eduvia_pengajar_db)|
-                                                                      | 23 Migrations / 20 Models   |
-                                                                      +-----------------------------+
++-----------------------------------+        REST JSON (Sanctum Bearer Token)
+| Flutter Pengajar (pengajar_app)   | <--------------------------------------------+
+| - Kelas, Modul YouTube & Preview  |                                              |
+| - Jadwal & Kelas Live Jitsi Meet  |                                              v
+| - Dompet & Penarikan Saldo        |                                +------------------------------+
++-----------------------------------+                                |     Backend Laravel 13       |
+                                                                     |      (backend_laravel)       |
++-----------------------------------+        REST JSON /v1/*         | - API Pengajar (/api/*)      |
+| Flutter Pelajar (pelajar_app)     | <----------------------------> | - API Pelajar (/api/v1/*)    |
+| - Katalog, Cart, Midtrans Snap    |                                | - AdminLTE v4 (/admin/*)     |
+| - In-App YouTube Player & Progres |                                +--------------+---------------+
+| - Gabung Kelas Live Jitsi Meet    |                                               |
++-----------------------------------+                                               v
+                                                                     +------------------------------+
+                                                                     | MariaDB (eduvia_pengajar_db) |
+                                                                     | 26 Migrations & Multi-Seeder |
+                                                                     +------------------------------+
 ```
 
 ### Struktur Direktori Workspace
@@ -31,19 +32,25 @@ Aplikasi mobile **EduVia - Mitra Pengajar** berbasis Flutter yang terintegrasi p
 flutter_app_pengajar/
 ├── backend_laravel/          # Backend Terpadu Laravel 13 (REST API /api/* + /api/v1/* + AdminLTE 4)
 │   ├── app/Http/Controllers/
-│   │   ├── Api/              # Endpoint Mitra Pengajar & Jadwal Jitsi Meet (/api/*)
+│   │   ├── Api/              # Endpoint Mitra Pengajar, Jitsi Meet & YouTube (/api/*)
 │   │   ├── Api/V1/           # Endpoint Pelajar, Katalog, Cart, Order, Midtrans, Ongkir (/api/v1/*)
-│   │   └── Admin/            # Controller Web Admin (/admin/*, termasuk Pesanan & Pengiriman)
+│   │   └── Admin/            # Controller Web Admin (/admin/*: Pengguna, Kursus, Jadwal, Order, Payout)
+│   ├── app/Services/         # JitsiMeetService, YouTubeService, MidtransService, PaymentFulfillmentService
 │   ├── storage/app/firebase/ # Private Service Account JSON (di-ignore Git)
 │   ├── resources/views/admin/# Tampilan Blade AdminLTE v4 Bootstrap 5
-│   └── tests/Feature/        # PHPUnit Feature Test (API, Auth, FCM, Jitsi Meet, Midtrans, AdminLTE)
-├── pengajar_app/             # Aplikasi Mobile Flutter (UI Figma EduVia)
-│   ├── android/app/          # Konfigurasi Android (id.eduvia.pengajar + google-services.json)
+│   └── tests/                # Unit & Feature Test PHPUnit (49 tests, 621+ assertions)
+├── pengajar_app/             # Aplikasi Mitra Pengajar (id.eduvia.pengajar)
 │   ├── lib/
 │   │   ├── core/config/      # AppConfig (--dart-define API_BASE_URL)
 │   │   ├── core/state/       # AppState terhubung ke REST API
 │   │   └── services/         # ApiClient, FirebaseAuthService, FcmService, LiveClassLauncher, API Services
-│   └── test/                 # Unit & Widget Tests
+│   └── test/                 # Unit & Widget Tests (83 tests)
+├── pelajar_app/              # Aplikasi Pelajar (com.eduvia.pelajar)
+│   ├── lib/
+│   │   ├── core/config/      # AppConfig (--dart-define API_BASE_URL)
+│   │   ├── screens/          # Home, Katalog, Checkout Midtrans Snap, Video Player YouTube, Live Jitsi
+│   │   └── services/         # ApiClient, AppService, StudentApiService, LiveClassLauncher
+│   └── test/                 # Unit & Widget Tests (45 tests)
 ├── docs/                     # Dokumentasi Teknis UAS, ERD Database, & Postman Collection
 └── README.md                 # Panduan instalasi, arsitektur, & pengujian End-to-End
 ```
@@ -120,19 +127,18 @@ flutter_app_pengajar/
 
 ---
 
-## 4. Menjalankan Aplikasi Flutter (`pengajar_app`)
+## 4. Menjalankan Aplikasi Flutter (`pengajar_app` & `pelajar_app`)
 
 1. **Install package Flutter**:
    ```powershell
-   cd c:\ProjekFlutter\flutter_app_pengajar\pengajar_app
-   flutter pub get
+   cd c:\ProjekFlutter\flutter_app_pengajar\pengajar_app; flutter pub get
+   cd c:\ProjekFlutter\flutter_app_pengajar\pelajar_app; flutter pub get
    ```
 
 2. **Jalankan di Emulator Android**:
-   `AppConfig.apiBaseUrl` otomatis mengarah ke `http://10.0.2.2:8000/api`:
+   Pastikan emulator Android sudah menyala (`flutter emulators --launch flutter_emulator`), lalu `AppConfig.apiBaseUrl` otomatis mengarah ke `http://10.0.2.2:8000/api`:
    ```powershell
-   cd c:\ProjekFlutter\flutter_app_pengajar\pengajar_app
-   flutter run
+   flutter run -d emulator-5554
    ```
 
 3. **Jalankan di HP Fisik Android via Wi-Fi Lokal**:
@@ -186,10 +192,13 @@ Jalankan skenario berikut saat server Laravel aktif (`eduvia_pengajar_db`) untuk
 
 | Komponen | Perintah | Hasil |
 |---|---|---|
-| Backend Laravel | `php artisan test` | 31 passed (315 assertions) |
-| Flutter Static Analysis | `flutter analyze` | 0 issues |
-| Flutter Unit & Widget Tests | `flutter test` | 75 passed |
-| Build Debug APK | `flutter build apk --debug` | Succeeded (`build/app/outputs/flutter-apk/app-debug.apk`) |
+| Backend Laravel | `php artisan test` | 49 passed (621 assertions) |
+| Pengajar Static Analysis | `flutter analyze` (`pengajar_app`) | 0 issues |
+| Pengajar Unit & Widget Tests | `flutter test` (`pengajar_app`) | 83 passed |
+| Pengajar Debug APK | `flutter build apk --debug` | Succeeded (`build/app/outputs/flutter-apk/app-debug.apk`) |
+| Pelajar Static Analysis | `flutter analyze` (`pelajar_app`) | 0 issues |
+| Pelajar Unit & Widget Tests | `flutter test` (`pelajar_app`) | 45 passed |
+| Pelajar Debug APK | `flutter build apk --debug` | Succeeded (`build/app/outputs/flutter-apk/app-debug.apk`) |
 
 ## 7. Catatan Keamanan
 

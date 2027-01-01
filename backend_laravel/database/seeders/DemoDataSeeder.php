@@ -436,5 +436,72 @@ class DemoDataSeeder extends Seeder
                 'description' => 'Honor Kelas Pemrograman Mobile',
             ]
         );
+
+        // Lengkapi kursus unggulan katalog pelajar (jika sudah di-seed) dengan video YouTube & jadwal Jitsi Meet.
+        $catalogDefaults = [
+            'pemrograman-mobile' => [
+                'module_title' => 'Pengenalan Widget & Layout Flutter',
+                'module_desc' => 'Panduan langkah demi langkah membangun antarmuka mobile dengan Flutter.',
+                'youtube_url' => 'https://www.youtube.com/watch?v=VPvVD8t02U8',
+                'thumbnail' => 'https://img.youtube.com/vi/VPvVD8t02U8/hqdefault.jpg',
+                'duration_label' => '18 menit • YouTube HD',
+                'duration_seconds' => 1080,
+                'schedule_title' => 'Kelas Live Onboarding Pemrograman Mobile',
+                'day_of_week' => 'Rabu',
+            ],
+            'pemrograman-python' => [
+                'module_title' => 'Dasar Python & Struktur Data Modern',
+                'module_desc' => 'Belajar sintaks dasar Python, list, dictionary, dan fungsi praktis.',
+                'youtube_url' => 'https://www.youtube.com/watch?v=kqtD5dpn9C8',
+                'thumbnail' => 'https://img.youtube.com/vi/kqtD5dpn9C8/hqdefault.jpg',
+                'duration_label' => '22 menit • YouTube HD',
+                'duration_seconds' => 1320,
+                'schedule_title' => 'Kelas Live Fundamental Python',
+                'day_of_week' => 'Kamis',
+            ],
+        ];
+
+        foreach ($catalogDefaults as $slug => $meta) {
+            $catalogCourse = Course::query()->where('slug', $slug)->first();
+            if (! $catalogCourse) {
+                continue;
+            }
+
+            CourseModule::query()->updateOrCreate(
+                ['course_id' => $catalogCourse->id, 'title' => $meta['module_title']],
+                [
+                    'description' => $meta['module_desc'],
+                    'type' => 'video',
+                    'file_url' => $meta['youtube_url'],
+                    'thumbnail' => $meta['thumbnail'],
+                    'duration_label' => $meta['duration_label'],
+                    'duration_seconds' => $meta['duration_seconds'],
+                    'sort_order' => 1,
+                    'is_published' => true,
+                ]
+            );
+
+            $existingSchedule = Schedule::query()
+                ->where('course_id', $catalogCourse->id)
+                ->where('day_of_week', $meta['day_of_week'])
+                ->first();
+
+            Schedule::query()->updateOrCreate(
+                ['course_id' => $catalogCourse->id, 'day_of_week' => $meta['day_of_week']],
+                [
+                    'instructor_id' => $catalogCourse->instructor_id ?? $instructor->id,
+                    'title' => $meta['schedule_title'],
+                    'start_time' => '19:00:00',
+                    'end_time' => '20:30:00',
+                    'room' => 'Ruang Kelas Live Jitsi Meet',
+                    'location_name' => 'Online via Jitsi Meet',
+                    'is_offline' => false,
+                    'meeting_url' => $jitsiMeetService->normalizeOrGenerate(
+                        $existingSchedule?->meeting_url,
+                        $catalogCourse->id
+                    ),
+                ]
+            );
+        }
     }
 }

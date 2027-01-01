@@ -99,15 +99,54 @@
                 <div class="card-body p-0">
                     <ul class="list-group list-group-flush">
                         @forelse ($course->modules as $module)
-                            <li class="list-group-item d-flex justify-content-between align-items-center">
-                                <div>
+                            <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                                <div class="min-w-0">
                                     <div class="fw-semibold small">{{ $module->sort_order }}. {{ $module->title }}</div>
                                     <div class="text-muted small">{{ $module->duration_label ?? '-' }}</div>
+                                    @if (!empty($module->file_url))
+                                        <div class="small text-truncate" style="max-width: 360px;">
+                                            <a href="{{ $module->file_url }}" target="_blank" rel="noopener noreferrer" class="text-decoration-none">
+                                                {{ $module->file_url }}
+                                            </a>
+                                        </div>
+                                    @endif
                                 </div>
-                                <span class="badge text-bg-light text-uppercase">{{ $module->type }}</span>
+                                <div class="d-flex align-items-center gap-2 flex-shrink-0">
+                                    @if (!empty($module->file_url) && str_starts_with($module->file_url, 'http'))
+                                        <a href="{{ $module->file_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-outline-primary">
+                                            <i class="bi bi-play-btn me-1"></i> {{ $module->type === 'video' ? 'Buka Video' : 'Buka File' }}
+                                        </a>
+                                    @endif
+                                    <span class="badge text-bg-light text-uppercase">{{ $module->type }}</span>
+                                </div>
                             </li>
                         @empty
                             <li class="list-group-item text-center text-muted small py-3">Belum ada modul.</li>
+                        @endforelse
+                    </ul>
+                </div>
+            </div>
+
+            <div class="card border-0 shadow-sm mb-4">
+                <div class="card-header">
+                    <h5 class="card-title mb-0 fw-semibold">Jadwal Kelas Live ({{ $course->schedules_count }})</h5>
+                </div>
+                <div class="card-body p-0">
+                    <ul class="list-group list-group-flush">
+                        @forelse ($course->schedules as $schedule)
+                            <li class="list-group-item d-flex justify-content-between align-items-center gap-2">
+                                <div class="min-w-0">
+                                    <div class="fw-semibold small">{{ $schedule->title }}</div>
+                                    <div class="text-muted small">{{ $schedule->day_of_week }}, {{ $schedule->start_time }} - {{ $schedule->end_time }}</div>
+                                </div>
+                                @if (!empty($schedule->meeting_url))
+                                    <a href="{{ $schedule->meeting_url }}" target="_blank" rel="noopener noreferrer" class="btn btn-sm btn-success flex-shrink-0">
+                                        <i class="bi bi-camera-video me-1"></i> Buka Kelas Live
+                                    </a>
+                                @endif
+                            </li>
+                        @empty
+                            <li class="list-group-item text-center text-muted small py-3">Belum ada jadwal kelas live.</li>
                         @endforelse
                     </ul>
                 </div>
