@@ -13,6 +13,7 @@ class Course extends Model
 
     protected $fillable = [
         'category_id',
+        'instructor_id',
         'title',
         'slug',
         'instructor',
@@ -46,6 +47,16 @@ class Course extends Model
     public function category(): BelongsTo
     {
         return $this->belongsTo(Category::class);
+    }
+
+    public function instructorUser(): BelongsTo
+    {
+        return $this->belongsTo(User::class, 'instructor_id');
+    }
+
+    public function schedules(): HasMany
+    {
+        return $this->hasMany(Schedule::class)->orderBy('scheduled_at');
     }
 
     public function lessons(): HasMany

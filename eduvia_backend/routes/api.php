@@ -4,6 +4,7 @@ use App\Http\Controllers\Api\V1\AuthController;
 use App\Http\Controllers\Api\V1\CartController;
 use App\Http\Controllers\Api\V1\CategoryController;
 use App\Http\Controllers\Api\V1\CourseController;
+use App\Http\Controllers\Api\V1\InstructorController;
 use App\Http\Controllers\Api\V1\LearningProgressController;
 use App\Http\Controllers\Api\V1\LessonController;
 use App\Http\Controllers\Api\V1\MidtransPaymentController;
@@ -59,5 +60,36 @@ Route::prefix('v1')->middleware('throttle:api')->group(function () {
         // Notifications
         Route::get('/notifications', [NotificationController::class, 'index']);
         Route::put('/notifications/{id}/read', [NotificationController::class, 'markAsRead'])->whereNumber('id');
+
+        // Instructor / Dosen API (single backend for Pelajar & Pengajar)
+        Route::prefix('instructor')->middleware('role:instructor,dosen,admin')->group(function () {
+            Route::get('/dashboard', [InstructorController::class, 'dashboard']);
+
+            // Courses CRUD
+            Route::get('/courses', [InstructorController::class, 'courses']);
+            Route::post('/courses', [InstructorController::class, 'storeCourse']);
+            Route::put('/courses/{id}', [InstructorController::class, 'updateCourse'])->whereNumber('id');
+            Route::delete('/courses/{id}', [InstructorController::class, 'destroyCourse'])->whereNumber('id');
+
+            // Lessons / Materi CRUD
+            Route::get('/courses/{id}/lessons', [InstructorController::class, 'lessons'])->whereNumber('id');
+            Route::post('/courses/{id}/lessons', [InstructorController::class, 'storeLesson'])->whereNumber('id');
+            Route::put('/lessons/{id}', [InstructorController::class, 'updateLesson'])->whereNumber('id');
+            Route::delete('/lessons/{id}', [InstructorController::class, 'destroyLesson'])->whereNumber('id');
+
+            // Live Class Schedules (Jitsi Meet)
+            Route::get('/schedules', [InstructorController::class, 'schedules']);
+            Route::post('/schedules', [InstructorController::class, 'storeSchedule']);
+            Route::put('/schedules/{id}', [InstructorController::class, 'updateSchedule'])->whereNumber('id');
+            Route::delete('/schedules/{id}', [InstructorController::class, 'destroySchedule'])->whereNumber('id');
+
+            // Wallet, Bank Accounts & Withdrawals
+            Route::get('/wallet', [InstructorController::class, 'wallet']);
+            Route::get('/bank-accounts', [InstructorController::class, 'bankAccounts']);
+            Route::post('/bank-accounts', [InstructorController::class, 'storeBankAccount']);
+            Route::delete('/bank-accounts/{id}', [InstructorController::class, 'destroyBankAccount'])->whereNumber('id');
+            Route::get('/withdrawals', [InstructorController::class, 'withdrawals']);
+            Route::post('/withdrawals', [InstructorController::class, 'requestWithdrawal']);
+        });
     });
 });

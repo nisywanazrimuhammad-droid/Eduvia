@@ -5,8 +5,10 @@ use App\Http\Controllers\Admin\CourseController;
 use App\Http\Controllers\Admin\DashboardController;
 use App\Http\Controllers\Admin\NotificationController;
 use App\Http\Controllers\Admin\OrderController;
+use App\Http\Controllers\Admin\PaymentLogController;
 use App\Http\Controllers\Admin\ShipmentController;
 use App\Http\Controllers\Admin\UserController;
+use App\Http\Controllers\Admin\WithdrawalController;
 use Illuminate\Support\Facades\Route;
 
 Route::get('/', function () {
@@ -52,5 +54,13 @@ Route::prefix('admin')->name('admin.')->group(function () {
 
         Route::get('/notifications', [NotificationController::class, 'index'])->name('notifications.index');
         Route::post('/notifications', [NotificationController::class, 'store'])->name('notifications.store');
+
+        Route::get('/withdrawals', [WithdrawalController::class, 'index'])->name('withdrawals.index');
+        Route::post('/withdrawals/{id}/approve', [WithdrawalController::class, 'approve'])
+            ->whereNumber('id')->name('withdrawals.approve');
+        Route::post('/withdrawals/{id}/reject', [WithdrawalController::class, 'reject'])
+            ->whereNumber('id')->name('withdrawals.reject');
+
+        Route::get('/payment-logs', [PaymentLogController::class, 'index'])->name('payment-logs.index');
     });
 });

@@ -6,6 +6,8 @@ use App\Models\AppNotification;
 use App\Models\Cart;
 use App\Models\Enrollment;
 use App\Models\Order;
+use App\Models\PaymentLog;
+use App\Models\Wallet;
 use Illuminate\Support\Facades\DB;
 
 class PaymentFulfillmentService
@@ -21,7 +23,7 @@ class PaymentFulfillmentService
     public function fulfillPaidOrder(Order $order, ?array $gatewayPayload = null): Order
     {
         $fulfilledOrder = DB::transaction(function () use ($order, $gatewayPayload) {
-            $lockedOrder = Order::with(['items', 'payments', 'user'])
+            $lockedOrder = Order::with(['items.course', 'payments', 'user'])
                 ->lockForUpdate()
                 ->findOrFail($order->id);
 
@@ -38,6 +40,17 @@ class PaymentFulfillmentService
                 ]);
             }
 
+            PaymentLog::create([
+                'payment_id' => $payment?->id,
+                'order_id' => $lockedOrder->id,
+                'event_type' => $wasAlreadyPaid ? 'order_paid_duplicate' : 'order_paid',
+                'status_code' => (string) ($gatewayPayload['status_code'] ?? '200'),
+                'payload_json' => $gatewayPayload ?? [
+                    'order_code' => $lockedOrder->order_code,
+                    'status' => 'PAID',
+                ],
+            ]);
+
             $courseIds = [];
             foreach ($lockedOrder->items as $item) {
                 $courseIds[] = $item->course_id;
@@ -53,6 +66,29 @@ class PaymentFulfillmentService
                         'enrolled_at' => now(),
                     ]
                 );
+
+                // Credit instructor wallet idempotently only on first transition to PAID.
+                if (! $wasAlreadyPaid && $item->course?->instructor_id) {
+                    $wallet = Wallet::where('user_id', $item->course->instructor_id)
+                        ->lockForUpdate()
+                        ->first();
+
+                    if (! $wallet) {
+                        $wallet = Wallet::create([
+                            'user_id' => $item->course->instructor_id,
+                            'balance' => 0,
+                            'monthly_income' => 0,
+                        ]);
+                    }
+
+                    $earning = (float) $item->price;
+                    if ($earning > 0) {
+                        $wallet->update([
+                            'balance' => round((float) $wallet->balance + $earning, 2),
+                            'monthly_income' => round((float) $wallet->monthly_income + $earning, 2),
+                        ]);
+                    }
+                }
             }
 
             if ($courseIds !== []) {

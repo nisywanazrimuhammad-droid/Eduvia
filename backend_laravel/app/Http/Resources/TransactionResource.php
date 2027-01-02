@@ -32,8 +32,19 @@ class TransactionResource extends JsonResource
                 'id' => $this->payment->id,
                 'gateway' => $this->payment->gateway,
                 'payment_method' => $this->payment->payment_method,
+                'snap_token' => $this->payment->snap_token,
+                'payment_url' => $this->payment->payment_url,
                 'gateway_status' => $this->payment->gateway_status,
                 'paid_at' => $this->payment->paid_at?->toIso8601String(),
+                'logs' => $this->when(
+                    $this->payment->relationLoaded('logs'),
+                    fn () => $this->payment->logs->map(fn ($log) => [
+                        'id' => $log->id,
+                        'event_type' => $log->event_type,
+                        'status_code' => $log->status_code,
+                        'created_at' => $log->created_at?->toIso8601String(),
+                    ])->values()
+                ),
             ]),
             'created_at' => $this->created_at?->toIso8601String(),
             'updated_at' => $this->updated_at?->toIso8601String(),

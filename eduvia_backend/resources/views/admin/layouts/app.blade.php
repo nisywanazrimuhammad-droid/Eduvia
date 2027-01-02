@@ -87,6 +87,16 @@
                     <i class="bi bi-bell me-2"></i> Notifikasi
                 </a>
             </li>
+            <li class="nav-item">
+                <a class="nav-link {{ request()->routeIs('admin.withdrawals.*') ? 'active' : '' }}" href="{{ route('admin.withdrawals.index') }}">
+                    <i class="bi bi-wallet2 me-2"></i> Saldo &amp; Penarikan
+                </a>
+            </li>
+            <li class="nav-item">
+                <a class="nav-link {{ request()->routeIs('admin.payment-logs.*') ? 'active' : '' }}" href="{{ route('admin.payment-logs.index') }}">
+                    <i class="bi bi-journal-text me-2"></i> Log Pembayaran
+                </a>
+            </li>
         </ul>
         <form method="POST" action="{{ route('admin.logout') }}" class="mt-3">
             @csrf

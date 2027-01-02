@@ -4,16 +4,16 @@ import 'package:flutter/foundation.dart';
 class AppConfig {
   static const String _envApiBaseUrl = String.fromEnvironment('API_BASE_URL');
 
-  /// Base URL REST API Laravel 13.
-  /// Android emulator menggunakan 10.0.2.2 untuk mengakses localhost host machine.
+  /// Base URL REST API tunggal eduvia_backend (/api/v1).
+  /// Android emulator menggunakan 10.0.2.2; Chrome/Web & Desktop menggunakan 127.0.0.1.
   static String get apiBaseUrl {
     if (_envApiBaseUrl.isNotEmpty) {
       return _envApiBaseUrl;
     }
     if (!kIsWeb && defaultTargetPlatform == TargetPlatform.android) {
-      return 'http://10.0.2.2:8000/api';
+      return 'http://10.0.2.2:8000/api/v1';
     }
-    return 'http://127.0.0.1:8000/api';
+    return 'http://127.0.0.1:8000/api/v1';
   }
 
   /// OAuth Web Client ID publik dari google-services.json untuk Google Sign-In.

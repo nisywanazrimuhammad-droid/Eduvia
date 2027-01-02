@@ -8,7 +8,7 @@ class CourseApiService {
   static final CourseApiService instance = CourseApiService._();
 
   Future<Map<String, dynamic>> fetchDashboard() async {
-    final response = await ApiClient.instance.get('/dashboard');
+    final response = await ApiClient.instance.get('/instructor/dashboard');
     final data = response['data'];
     return data is Map<String, dynamic> ? data : <String, dynamic>{};
   }
@@ -39,7 +39,7 @@ class CourseApiService {
       query['scope'] = scope;
     }
 
-    final response = await ApiClient.instance.get('/courses', queryParams: query);
+    final response = await ApiClient.instance.get('/instructor/courses', queryParams: query);
     return _extractList(response['data']);
   }
 
@@ -50,7 +50,7 @@ class CourseApiService {
   }
 
   Future<Map<String, dynamic>> createCourse(Map<String, dynamic> payload) async {
-    final response = await ApiClient.instance.post('/courses', body: payload);
+    final response = await ApiClient.instance.post('/instructor/courses', body: payload);
     final data = response['data'];
     return data is Map<String, dynamic> ? data : <String, dynamic>{};
   }
@@ -60,7 +60,7 @@ class CourseApiService {
     Map<String, dynamic> payload,
   ) async {
     final response = await ApiClient.instance.put(
-      '/courses/$courseId',
+      '/instructor/courses/$courseId',
       body: payload,
     );
     final data = response['data'];
@@ -68,11 +68,11 @@ class CourseApiService {
   }
 
   Future<void> deleteCourse(int courseId) async {
-    await ApiClient.instance.delete('/courses/$courseId');
+    await ApiClient.instance.delete('/instructor/courses/$courseId');
   }
 
   Future<List<Map<String, dynamic>>> fetchModules(int courseId) async {
-    final response = await ApiClient.instance.get('/courses/$courseId/modules');
+    final response = await ApiClient.instance.get('/instructor/courses/$courseId/lessons');
     return _extractList(response['data']);
   }
 
@@ -81,7 +81,7 @@ class CourseApiService {
     Map<String, dynamic> payload,
   ) async {
     final response = await ApiClient.instance.post(
-      '/courses/$courseId/modules',
+      '/instructor/courses/$courseId/lessons',
       body: payload,
     );
     final data = response['data'];
@@ -94,7 +94,7 @@ class CourseApiService {
     Map<String, dynamic> payload,
   ) async {
     final response = await ApiClient.instance.put(
-      '/courses/$courseId/modules/$moduleId',
+      '/instructor/lessons/$moduleId',
       body: payload,
     );
     final data = response['data'];
@@ -102,7 +102,7 @@ class CourseApiService {
   }
 
   Future<void> deleteModule(int courseId, int moduleId) async {
-    await ApiClient.instance.delete('/courses/$courseId/modules/$moduleId');
+    await ApiClient.instance.delete('/instructor/lessons/$moduleId');
   }
 
   Future<List<Map<String, dynamic>>> fetchSchedules({
@@ -123,7 +123,7 @@ class CourseApiService {
     }
 
     final response = await ApiClient.instance.get(
-      '/schedules',
+      '/instructor/schedules',
       queryParams: query,
     );
     return _extractList(response['data']);
@@ -132,7 +132,7 @@ class CourseApiService {
   Future<Map<String, dynamic>> createSchedule(
     Map<String, dynamic> payload,
   ) async {
-    final response = await ApiClient.instance.post('/schedules', body: payload);
+    final response = await ApiClient.instance.post('/instructor/schedules', body: payload);
     final data = response['data'];
     return data is Map<String, dynamic> ? data : <String, dynamic>{};
   }
@@ -142,7 +142,7 @@ class CourseApiService {
     Map<String, dynamic> payload,
   ) async {
     final response = await ApiClient.instance.put(
-      '/schedules/$scheduleId',
+      '/instructor/schedules/$scheduleId',
       body: payload,
     );
     final data = response['data'];
@@ -150,13 +150,16 @@ class CourseApiService {
   }
 
   Future<void> deleteSchedule(int scheduleId) async {
-    await ApiClient.instance.delete('/schedules/$scheduleId');
+    await ApiClient.instance.delete('/instructor/schedules/$scheduleId');
   }
 
   Future<Map<String, dynamic>> fetchScheduleDetail(int scheduleId) async {
-    final response = await ApiClient.instance.get('/schedules/$scheduleId');
-    final data = response['data'];
-    return data is Map<String, dynamic> ? data : <String, dynamic>{};
+    final response = await ApiClient.instance.get('/instructor/schedules');
+    final list = _extractList(response['data']);
+    return list.firstWhere(
+      (item) => item['id'] == scheduleId,
+      orElse: () => <String, dynamic>{},
+    );
   }
 
   Future<List<ScheduleModel>> fetchScheduleModels({

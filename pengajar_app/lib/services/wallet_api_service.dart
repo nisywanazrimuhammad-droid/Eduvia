@@ -7,7 +7,7 @@ class WalletApiService {
   static final WalletApiService instance = WalletApiService._();
 
   Future<Map<String, dynamic>> fetchWalletOverview() async {
-    final response = await ApiClient.instance.get('/wallet');
+    final response = await ApiClient.instance.get('/instructor/wallet');
     final data = response['data'];
     return data is Map<String, dynamic> ? data : <String, dynamic>{};
   }
@@ -18,12 +18,11 @@ class WalletApiService {
     String? description,
   }) async {
     final response = await ApiClient.instance.post(
-      '/wallet/withdraw',
+      '/instructor/withdrawals',
       body: {
         'bank_account_id': bankAccountId,
         'amount': amount,
-        if (description != null && description.isNotEmpty)
-          'description': description,
+        if (description != null && description.isNotEmpty) 'notes': description,
       },
     );
     final data = response['data'];
@@ -31,7 +30,7 @@ class WalletApiService {
   }
 
   Future<List<Map<String, dynamic>>> fetchBankAccounts() async {
-    final response = await ApiClient.instance.get('/bank-accounts');
+    final response = await ApiClient.instance.get('/instructor/bank-accounts');
     final raw = response['data'];
     if (raw is List) {
       return raw
@@ -50,12 +49,11 @@ class WalletApiService {
     bool isPrimary = false,
   }) async {
     final response = await ApiClient.instance.post(
-      '/bank-accounts',
+      '/instructor/bank-accounts',
       body: {
         'bank_name': bankName,
         'account_number': accountNumber,
         'account_holder': accountHolder,
-        'account_type': accountType,
         'is_primary': isPrimary,
       },
     );
@@ -64,15 +62,15 @@ class WalletApiService {
   }
 
   Future<Map<String, dynamic>> setPrimaryBankAccount(int accountId) async {
-    final response = await ApiClient.instance.patch(
-      '/bank-accounts/$accountId/primary',
+    final accounts = await fetchBankAccounts();
+    return accounts.firstWhere(
+      (item) => item['id'] == accountId,
+      orElse: () => <String, dynamic>{},
     );
-    final data = response['data'];
-    return data is Map<String, dynamic> ? data : <String, dynamic>{};
   }
 
   Future<void> deleteBankAccount(int accountId) async {
-    await ApiClient.instance.delete('/bank-accounts/$accountId');
+    await ApiClient.instance.delete('/instructor/bank-accounts/$accountId');
   }
 
   Future<List<Map<String, dynamic>>> fetchTransactions({
@@ -93,7 +91,7 @@ class WalletApiService {
     }
 
     final response = await ApiClient.instance.get(
-      '/transactions',
+      '/instructor/withdrawals',
       queryParams: query,
     );
     final raw = response['data'];

@@ -11,6 +11,7 @@ use App\Http\Controllers\Api\DiscussionController;
 use App\Http\Controllers\Api\EnrollmentController;
 use App\Http\Controllers\Api\MessageController;
 use App\Http\Controllers\Api\NotificationController;
+use App\Http\Controllers\Api\PaymentController;
 use App\Http\Controllers\Api\ScheduleController;
 use App\Http\Controllers\Api\SubmissionController;
 use App\Http\Controllers\Api\TransactionController;
@@ -43,6 +44,8 @@ Route::get('/health', function () {
         ], 500);
     }
 });
+
+Route::post('/payments/midtrans/callback', [PaymentController::class, 'midtransCallback']);
 
 Route::prefix('auth')->group(function () {
     Route::post('/firebase', [AuthController::class, 'firebaseLogin']);
@@ -191,4 +194,8 @@ Route::middleware('auth:sanctum')->group(function () {
 
     Route::get('/transactions', [TransactionController::class, 'index']);
     Route::get('/transactions/{transaction}', [TransactionController::class, 'show'])->whereNumber('transaction');
+
+    // Payments (Midtrans Snap)
+    Route::post('/payments/midtrans/create', [PaymentController::class, 'createMidtransSnap']);
+    Route::get('/payments/{transaction}', [PaymentController::class, 'show'])->whereNumber('transaction');
 });

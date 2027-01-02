@@ -7251,6 +7251,122 @@
                     ]
                 }
             ]
+        },
+        {
+            "name": "08. Payments (Midtrans)",
+            "item": [
+                {
+                    "name": "Create Midtrans Snap Payment",
+                    "request": {
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json",
+                                "type": "text"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/payments/midtrans/create",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "payments",
+                                "midtrans",
+                                "create"
+                            ]
+                        },
+                        "description": "Endpoint `POST /api/payments/midtrans/create` (App\\Http\\Controllers\\Api\\PaymentController@createMidtransSnap). Membuat transaksi pembelian kursus dan mengembalikan Snap Token / Payment URL Midtrans.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"course_id\": 1\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Get Payment Detail & Logs",
+                    "request": {
+                        "method": "GET",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/payments/1",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "payments",
+                                "1"
+                            ]
+                        },
+                        "description": "Endpoint `GET /api/payments/{transaction}` (App\\Http\\Controllers\\Api\\PaymentController@show). Mengambil detail pembayaran beserta log webhook Midtrans."
+                    },
+                    "response": []
+                },
+                {
+                    "name": "Midtrans Webhook Callback",
+                    "request": {
+                        "auth": {
+                            "type": "noauth"
+                        },
+                        "method": "POST",
+                        "header": [
+                            {
+                                "key": "Accept",
+                                "value": "application/json",
+                                "type": "text"
+                            },
+                            {
+                                "key": "Content-Type",
+                                "value": "application/json",
+                                "type": "text"
+                            }
+                        ],
+                        "url": {
+                            "raw": "{{base_url}}/api/payments/midtrans/callback",
+                            "host": [
+                                "{{base_url}}"
+                            ],
+                            "path": [
+                                "api",
+                                "payments",
+                                "midtrans",
+                                "callback"
+                            ]
+                        },
+                        "description": "Endpoint publik `POST /api/payments/midtrans/callback` (App\\Http\\Controllers\\Api\\PaymentController@midtransCallback). Memverifikasi SHA-512 signature_key jika MIDTRANS_SERVER_KEY terisi, lalu secara idempoten membuat enrollment & menambahkan saldo wallet pengajar.",
+                        "body": {
+                            "mode": "raw",
+                            "raw": "{\n    \"order_id\": \"EDV-PAY-20270101000000-ABCDE\",\n    \"status_code\": \"200\",\n    \"gross_amount\": \"150000.00\",\n    \"signature_key\": \"<sha512(order_id+status_code+gross_amount+server_key)>\",\n    \"transaction_status\": \"settlement\",\n    \"fraud_status\": \"accept\",\n    \"payment_type\": \"qris\"\n}",
+                            "options": {
+                                "raw": {
+                                    "language": "json"
+                                }
+                            }
+                        }
+                    },
+                    "response": []
+                }
+            ]
         }
     ]
 }

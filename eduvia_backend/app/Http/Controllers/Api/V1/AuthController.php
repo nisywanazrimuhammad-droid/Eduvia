@@ -63,7 +63,7 @@ class AuthController extends Controller
                     'jurusan' => $major !== null ? trim($major) : null,
                     'email' => $email,
                     'password' => null,
-                    'role' => 'student',
+                    'role' => $validated['role'] ?? 'student',
                     'notification_enabled' => true,
                     'is_active' => true,
                 ]);

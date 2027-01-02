@@ -270,7 +270,7 @@ class FirebaseAuthService {
     final savedToken = await TokenStorageService.instance.getToken();
     if (savedToken != null && savedToken.isNotEmpty) {
       try {
-        final profileRes = await ApiClient.instance.get('/auth/profile');
+        final profileRes = await ApiClient.instance.get('/auth/me');
         final data = profileRes['data'];
         if (data is Map<String, dynamic>) {
           _applyUserToAppState(data);
@@ -339,13 +339,31 @@ class FirebaseAuthService {
     required String role,
     String? name,
   }) async {
+    final fbUser = isFirebaseAvailable ? _auth.currentUser : null;
+    final firebaseUid = fbUser?.uid ?? idToken;
+    final email = fbUser?.email ?? '';
+    final effectiveName =
+        (name != null && name.isNotEmpty) ? name : (fbUser?.displayName ?? 'Pengajar EduVia');
+    final isGoogle = fbUser?.providerData.any(
+          (info) => info.providerId == fb.GoogleAuthProvider.PROVIDER_ID,
+        ) ??
+        false;
+    final platform = kIsWeb
+        ? 'web'
+        : (defaultTargetPlatform == TargetPlatform.iOS ? 'ios' : 'android');
+    final fcmToken = await FcmService.instance.getToken();
+
     final response = await ApiClient.instance.post(
-      '/auth/firebase',
+      '/auth/firebase-sync',
       authenticated: false,
       body: {
-        'id_token': idToken,
+        'firebase_uid': firebaseUid,
+        'name': effectiveName,
+        'email': email,
+        'auth_provider': isGoogle ? 'google' : 'firebase_email',
         'role': role,
-        if (name != null && name.isNotEmpty) 'name': name,
+        if (fcmToken != null && fcmToken.isNotEmpty) 'fcm_token': fcmToken,
+        'platform': platform,
         'device_name': 'flutter_${defaultTargetPlatform.name}',
       },
     );
@@ -362,8 +380,10 @@ class FirebaseAuthService {
       );
     }
 
-    final roleData = user['role'] as Map<String, dynamic>?;
-    final effectiveRole = (roleData?['name'] as String?) ?? role;
+    final rawRole = user['role'];
+    final effectiveRole = rawRole is Map
+        ? ((rawRole['name'] as String?) ?? role)
+        : (rawRole is String && rawRole.isNotEmpty ? rawRole : role);
 
     await TokenStorageService.instance.saveSession(
       token: token,
